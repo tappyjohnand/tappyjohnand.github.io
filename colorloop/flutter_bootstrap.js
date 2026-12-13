@@ -38,7 +38,7 @@ addEventListener("message", eventListener);
 if (!window._flutter) {
   window._flutter = {};
 }
-_flutter.buildConfig = {"engineRevision":"af7e796e161ae0bb1ff0758c71a7105418bd9ded","wasmHashes":{"wimp.wasm":"e924eaafd801d41e017d178f3fd5cf8a417f641fe35c9ed34a4e1d7582283e0c","skwasm_heavy.wasm":"565f5cc1cca6ab120f11934b105f01fec4b58b480c82e0889dca93af8e6f8635","webparagraph/canvaskit.wasm":"0ce1b05082efdc8529550e8a01f6ff0593972d55525035010e26f5600aa9f254","chromium/canvaskit.wasm":"ae8ff1d858140f7b1300ced3fa89fb8c9dce0a400a0f4f1e11f6dcfb3315fdcf","skwasm.wasm":"e540fd5e8303b7b68ec2718cb49e9c421f8ade3075b15e02a7059a62654df9a1","canvaskit.wasm":"fbed517a43e82452404446683f00f2e876d835aed84410695759e67b6bb01cd3"},"builds":[{"compileTarget":"dart2wasm","renderer":"skwasm","mainWasmPath":"main.dart.wasm","jsSupportRuntimePath":"main.dart.mjs"},{"compileTarget":"dart2js","renderer":"canvaskit","mainJsPath":"main.dart.js"}],"useLocalCanvasKit":true};
+_flutter.buildConfig = {"engineRevision":"af7e796e161ae0bb1ff0758c71a7105418bd9ded","wasmHashes":{"webparagraph/canvaskit.wasm":"0ce1b05082efdc8529550e8a01f6ff0593972d55525035010e26f5600aa9f254","canvaskit.wasm":"fbed517a43e82452404446683f00f2e876d835aed84410695759e67b6bb01cd3","wimp.wasm":"e924eaafd801d41e017d178f3fd5cf8a417f641fe35c9ed34a4e1d7582283e0c","skwasm.wasm":"e540fd5e8303b7b68ec2718cb49e9c421f8ade3075b15e02a7059a62654df9a1","skwasm_heavy.wasm":"565f5cc1cca6ab120f11934b105f01fec4b58b480c82e0889dca93af8e6f8635","chromium/canvaskit.wasm":"ae8ff1d858140f7b1300ced3fa89fb8c9dce0a400a0f4f1e11f6dcfb3315fdcf"},"builds":[{"compileTarget":"dart2wasm","renderer":"skwasm","mainWasmPath":"main.dart.wasm","jsSupportRuntimePath":"main.dart.mjs"},{"compileTarget":"dart2js","renderer":"canvaskit","mainJsPath":"main.dart.js"}],"useLocalCanvasKit":true};
 
 
 // D84: the web trial runs only as WebAssembly. Puzzle codes need 64-bit
@@ -71,6 +71,8 @@ _flutter.buildConfig = {"engineRevision":"af7e796e161ae0bb1ff0758c71a7105418bd9d
     return;
   }
 
+  // No serviceWorkerSettings: Flutter's worker only unregisters itself and
+  // would replace the trial's own (sw.js).
   _flutter.loader.load({
     // Flutter picks WebAssembly only on Chromium by default and falls back to
     // JavaScript elsewhere; every engine is allowed here, so Safari and
@@ -78,8 +80,31 @@ _flutter.buildConfig = {"engineRevision":"af7e796e161ae0bb1ff0758c71a7105418bd9d
     config: {
       wasmAllowList: { blink: true, gecko: true, webkit: true, unknown: true },
     },
-    serviceWorkerSettings: {
-      serviceWorkerVersion: "973165412" /* Flutter's service worker is deprecated and will be removed in a future Flutter release. */,
-    },
   });
+  keepOffline();
 })();
+
+// D83 ⑥: the trial plays offline after the first visit (sw.js).
+function keepOffline() {
+  if (!('serviceWorker' in navigator)) return;
+  navigator.serviceWorker
+    .register('sw.js')
+    .then(function () {
+      return navigator.serviceWorker.ready;
+    })
+    .then(function (registration) {
+      // After the game has loaded, hand over what the page fetched before
+      // the worker was in charge.
+      setTimeout(function () {
+        var urls = performance.getEntriesByType('resource').map(function (e) {
+          return e.name;
+        });
+        if (registration.active) {
+          registration.active.postMessage({ type: 'keep', urls: urls });
+        }
+      }, 8000);
+    })
+    .catch(function (error) {
+      console.warn('Offline play is not available:', error);
+    });
+}
