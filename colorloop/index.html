@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <!--
+    If you are serving your web app in a path other than the root, change the
+    href value below to reflect the base path you are serving from.
+
+    The path provided below has to start and end with a slash "/" in order for
+    it to work correctly.
+
+    For more details:
+    * https://developer.mozilla.org/en-US/docs/Web/HTML/Element/base
+
+    This is a placeholder for base href that will be replaced by the value of
+    the `--base-href` argument provided to `flutter build`.
+  -->
+  <base href="/colorloop/">
+
+  <meta charset="UTF-8">
+  <meta content="IE=Edge" http-equiv="X-UA-Compatible">
+  <meta name="description" content="Color Loop - Slitherlink：免費網頁試玩 / free web trial">
+
+  <!-- iOS meta tags & icons -->
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Color Loop">
+  <link rel="apple-touch-icon" href="icons/Icon-192.png">
+
+  <!-- Favicon -->
+  <link rel="icon" type="image/png" href="favicon.png"/>
+
+  <title>Color Loop</title>
+  <link rel="manifest" href="manifest.json">
+  <style>
+    body { margin: 0; }
+    #unsupported {
+      display: none; box-sizing: border-box; min-height: 100vh; margin: 0;
+      padding: 32px 24px; background: #FFF3E6; color: #3A2A20;
+      font-family: system-ui, -apple-system, "Segoe UI", "Noto Sans TC", sans-serif;
+      text-align: center; flex-direction: column; align-items: center;
+      justify-content: center; gap: 16px;
+    }
+    #unsupported img { width: 96px; height: 96px; border-radius: 22px; }
+    #unsupported h1 { margin: 0; font-size: 28px; }
+    #unsupported p { margin: 0; max-width: 28em; font-size: 17px; line-height: 1.5; }
+    #unsupported a {
+      display: inline-block; min-width: 200px; padding: 12px 20px;
+      border-radius: 16px; background: #C2502A; color: #FFFFFF;
+      font-weight: 700; font-size: 17px; text-decoration: none;
+    }
+  </style>
+</head>
+<body>
+  <!-- D84: shown instead of the game when the browser cannot run it. -->
+  <main id="unsupported">
+    <img src="icons/Icon-192.png" alt="">
+    <h1>Color Loop</h1>
+    <p id="unsupported-text"></p>
+    <p id="unsupported-hint"></p>
+    <a id="unsupported-play" href="https://play.google.com/store/apps/details?id=com.ytchiang.slitherlink"></a>
+    <a id="unsupported-ios" href="https://apps.apple.com/app/id6833256467"></a>
+  </main>
+  <script>
+    function showUnsupported() {
+      var zh = /^zh/i.test(navigator.language || '');
+      document.getElementById('unsupported-text').textContent = zh
+        ? '這個瀏覽器版本太舊，玩不了網頁版。'
+        : 'This browser is too old to play the web version.';
+      document.getElementById('unsupported-hint').textContent = zh
+        ? '請更新瀏覽器，或下載 App。'
+        : 'Please update it, or get the app.';
+      document.getElementById('unsupported-play').textContent = zh
+        ? 'Google Play 下載' : 'Get it on Google Play';
+      document.getElementById('unsupported-ios').textContent = zh
+        ? 'App Store 下載' : 'Download on the App Store';
+      document.documentElement.lang = zh ? 'zh-Hant-TW' : 'en';
+      document.getElementById('unsupported').style.display = 'flex';
+    }
+  </script>
+  <!--
+    You can customize the "flutter_bootstrap.js" script.
+    This is useful to provide a custom configuration to the Flutter loader
+    or to give the user feedback during the initialization process.
+
+    For more details:
+    * https://docs.flutter.dev/platform-integration/web/initialization
+  -->
+  <script src="flutter_bootstrap.js" async></script>
+</body>
+</html>
