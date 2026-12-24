@@ -25,11 +25,10 @@
   <a class="brand" href="/"><img src="/assets/wordmark-on-dark.svg" width="184" height="51" alt="Tapineer 首頁"></a>
   <nav class="tabs" aria-label="網站分頁">
     <a class="t-home" href="/" aria-current="page">首頁</a>
-    <a class="t-games" href="/games">遊戲</a>
-    <a class="t-apps" href="/apps">App</a>
-    <a class="t-newsletter" href="/newsletter">電子報</a>
+    <a class="t-games" href="/games">遊戲作品</a>
+    <a class="t-apps" href="/apps">實用app工具</a>
+    <a class="t-newsletter" href="/newsletter">踢踏電子報</a>
     <a class="t-links" href="/links">連結</a>
-    <a class="t-privacy" href="/privacy/">隱私權</a>
   </nav>
 </header>
 <main id="main">
@@ -38,12 +37,17 @@
   <h1>踢踏工程師江衍德</h1>
   <p>白天上班、晚上教踢踏舞，有空就做遊戲和 App。做好的東西都放在這裡。</p>
 </div>
-<div class="tiles">
-  <a class="tile t-games" href="/games#wafer-works"><img class="icon" src="/assets/wafer-icon.png" alt=""><span><small>遊戲</small><b>晶圓工坊</b>一層層做出晶片，再經營自己的晶圓廠</span></a>
-  <a class="tile loop" href="/games#color-loop"><img class="icon" src="/assets/color-loop-icon.png" alt=""><span><small>遊戲</small><b>雙色數迴</b>紅藍兩條線，各自繞成一圈</span></a>
-  <a class="tile t-apps" href="/apps"><img class="icon" src="/assets/tempo-icon.png" alt=""><span><small>App</small><b>I got Tempo</b>給舞者用的節拍器</span></a>
-  <!-- 電子報出新一期時，改這裡的期數、標題和連結，以及 newsletter.html 的清單 -->
-  <a class="tile t-newsletter" href="https://tapineer.substack.com/p/20ayodele-casel"><div class="num" aria-hidden="true">030</div><span><small>電子報最新一期</small><b>20歲才開始踢踏的藝術家</b>Ayodele Casel</span></a>
+<div class="areas">
+  <!-- 每個分頁一塊。新作品上架時，在對應的 works 加圖示和名稱 -->
+  <a class="area t-games" href="/games"><h2>遊戲作品</h2><p>自己設計的益智遊戲，打開瀏覽器就能玩。</p>
+    <div class="works"><span><img class="icon" src="/assets/wafer-icon.png" alt="">晶圓工坊</span><span><img class="icon" src="/assets/color-loop-icon.png" alt="">雙色數迴</span></div></a>
+  <a class="area t-apps" href="/apps"><h2>實用app工具</h2><p>練舞、編舞時用得到的工具。</p>
+    <div class="works"><span><img class="icon" src="/assets/tempo-icon.png" alt="">I got Tempo</span></div></a>
+  <!-- 電子報出新一期時，改這裡的期數和標題，以及 newsletter.html 的清單 -->
+  <a class="area t-newsletter" href="/newsletter"><h2>踢踏電子報</h2><p>踢踏舞的人物、舞步、裝備和歷史。</p>
+    <div class="works"><span><i class="num">030</i></span><span class="issue">最新一期：20歲才開始踢踏的藝術家 Ayodele Casel</span></div></a>
+  <a class="area t-links" href="/links"><h2>連結</h2><p>在別的地方也找得到我，歡迎追蹤，或寫信跟我聊聊。</p>
+    <div class="works"><span>Instagram</span><span>YouTube</span><span>Facebook</span><span>Email</span></div></a>
 </div>
 </div>
 </main>
@@ -53,7 +57,7 @@
     <a class="give" href="/support">贊助我</a>
   </div>
   <nav aria-label="快速連結">
-    <div><h2>作品</h2><a href="/games#wafer-works">晶圓工坊</a><a href="/games#color-loop">雙色數迴</a><a href="/apps">I got Tempo</a></div>
+    <div><h2>作品</h2><a href="/games#wafer-works">晶圓工坊</a><a href="/games#color-loop">雙色數迴</a><a href="/app/i-got-tempo">I got Tempo</a></div>
     <div><h2>追蹤</h2><a href="https://substack.com/@tapineer">踢踏電子報</a><a href="https://www.instagram.com/tapineer_yt/">Instagram</a><a href="https://www.youtube.com/@tapineer">YouTube</a><a href="https://www.facebook.com/Tapineer">Facebook</a></div>
     <div><h2>其他</h2><a href="mailto:tappyjohnand@gmail.com">寫信給我</a><a href="https://github.com/tappyjohnand">GitHub</a><a href="/privacy/">隱私權政策</a></div>
   </nav>
