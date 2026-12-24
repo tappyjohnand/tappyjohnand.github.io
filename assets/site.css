@@ -1,0 +1,79 @@
+/* Tapineer 網站共用樣式。各頁底色由 <body data-tab="..."> 決定。 */
+@font-face{font-family:"Bricolage Grotesque";font-weight:500;font-display:swap;src:url(bricolage-500.woff2) format("woff2")}
+@font-face{font-family:"Bricolage Grotesque";font-weight:800;font-display:swap;src:url(bricolage-800.woff2) format("woff2")}
+:root{--ink:#1D1A2B;--muted:#55516A;--soft:#CFCBE0;--yellow:#FFD166;
+--home:#FFFFFF;--games:#DCCBFA;--apps:#FFD166;--newsletter:#FFB9AE;--links:#A9DCEB;--privacy:#CFD5DF;
+--latin:"Bricolage Grotesque","Noto Sans TC",sans-serif}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--ink);color:var(--ink);font:400 17px/1.7 "Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;text-wrap:pretty}
+a{color:inherit}a:hover{color:#4B2F8C}a:focus-visible{outline:3px solid #3A7BD5;outline-offset:2px}
+h1,h2,h3,p,ul,ol{margin:0}img{display:block;max-width:100%;height:auto}
+.wrap{max-width:1128px;margin:0 auto;padding-inline:24px}
+.skip{position:absolute;left:-999px}.skip:focus{left:12px;top:12px;background:#fff;padding:8px 16px;z-index:9}
+/* 頁首與標籤 */
+.top{max-width:1128px;margin:0 auto;padding:24px clamp(10px,2vw,24px) 0;display:flex;flex-wrap:wrap;gap:20px 48px;align-items:flex-end;justify-content:space-between}
+.brand{display:block;padding-bottom:12px}.brand img{width:184px;height:auto}
+.tabs{display:flex;gap:4px;align-items:flex-end}
+.tabs a{display:flex;align-items:center;min-height:46px;padding:0 clamp(9px,2vw,24px);border-radius:12px 12px 0 0;font-size:clamp(15px,1.6vw,18px);font-weight:500;text-decoration:none;white-space:nowrap;color:var(--ink)}
+.tabs a[aria-current]{min-height:58px;font-weight:900}
+.tabs a:hover{color:var(--ink);text-decoration:underline}
+.t-home{background:var(--home)}.t-games{background:var(--games)}.t-apps{background:var(--apps)}.t-newsletter{background:var(--newsletter)}.t-links{background:var(--links)}.t-privacy{background:var(--privacy)}
+main{min-height:600px;background:var(--home)}
+[data-tab=games] main{background:var(--games)}[data-tab=apps] main{background:var(--apps)}[data-tab=newsletter] main{background:var(--newsletter)}[data-tab=links] main{background:var(--links)}[data-tab=privacy] main{background:var(--privacy)}
+main>.wrap{padding-block:clamp(40px,5vw,64px) 88px;display:flex;flex-direction:column;gap:36px}
+/* 共用 */
+h1{font-size:clamp(38px,5vw,56px);font-weight:900;line-height:1.2}
+h2{font-size:24px;font-weight:900;line-height:1.35}
+.intro{display:flex;flex-direction:column;gap:10px}.intro p{max-width:36em;font-size:19px}
+.en{font-size:16px;color:var(--muted)}
+.latin{font-family:var(--latin);font-weight:500}
+.btns{display:flex;flex-wrap:wrap;gap:10px}
+.btn{display:inline-flex;align-items:center;min-height:48px;padding:0 20px;border:2px solid var(--ink);border-radius:10px;background:#fff;color:var(--ink);font-weight:700;text-decoration:none}
+.btn:hover{text-decoration:underline;color:var(--ink)}.btn.main,.btn.main:hover{background:var(--ink);color:#fff}
+.icon{width:72px;height:72px;border-radius:17px}
+.group{display:flex;flex-direction:column;gap:14px}
+/* 首頁 */
+[data-tab=home] h1{font-size:clamp(36px,5.4vw,64px)}[data-tab=home] .intro p{font-size:21px;max-width:30em}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr));gap:16px}
+.tile{min-height:260px;padding:24px;border-radius:18px;display:flex;flex-direction:column;justify-content:space-between;gap:24px;text-decoration:none}
+.tile:hover{color:var(--ink)}.tile:hover b{text-decoration:underline}
+.tile .icon{border:2px solid #fff}.tile span{display:flex;flex-direction:column;gap:4px;font-size:16px;line-height:1.6}
+.tile small{font-size:15px}.tile b{font-size:23px;font-weight:900;line-height:1.3}
+.tile .num{font:800 60px/72px var(--latin)}
+.loop{background:#FFE6CC}
+/* 遊戲 */
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(420px,100%),1fr));gap:24px}
+.card{background:#fff;border-radius:18px;overflow:hidden;display:flex;flex-direction:column}
+.card .shot{aspect-ratio:16/9;overflow:hidden}.card .shot img{width:100%}
+.card .phone{background:#F3B58A}.card .phone img{width:52%;margin:28px auto 0;border-radius:22px 22px 0 0}
+.card .body{padding:28px;display:flex;flex-direction:column;gap:14px;flex-grow:1}
+.card h2{font-size:32px;line-height:1.25}.card h2 .latin{font-size:20px;white-space:nowrap}
+.card .btns{margin-top:auto;padding-top:8px}
+/* App */
+.app{display:flex;flex-wrap:wrap;gap:40px 88px;align-items:flex-start}
+.app .text{flex:1 1 420px;min-width:0;display:flex;flex-direction:column;gap:28px}.app .text .en{color:var(--ink)}
+.app .screen{flex:0 1 290px;width:290px;height:auto}
+.rows{list-style:none;padding:0;border-bottom:2px solid}.rows li{padding:14px 0;border-top:2px solid;display:flex;flex-wrap:wrap;gap:0 20px}
+.rows strong{flex:0 0 6em}.rows span{flex:1 1 240px}
+/* 電子報 */
+.issues{border-bottom:2px solid}.issues a{display:flex;flex-wrap:wrap;gap:4px 28px;align-items:baseline;padding:20px 0;border-top:2px solid;text-decoration:none;color:var(--ink)}
+.issues a:hover b{text-decoration:underline}.issues i{flex:0 0 60px;font:800 26px var(--latin)}.issues b{flex:1 1 260px;font-size:20px;line-height:1.5}.issues time{font-size:16px}
+/* 連結 */
+.linkgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(230px,100%),1fr));gap:14px}
+.linkgrid a{background:#fff;border-radius:14px;padding:18px 24px;min-height:84px;display:flex;flex-direction:column;justify-content:center;text-decoration:none;font-size:16px;overflow-wrap:anywhere}
+.linkgrid a:hover b{text-decoration:underline}.linkgrid b{font-size:20px}
+/* 隱私權 */
+.policy{display:flex;flex-wrap:wrap;gap:24px 40px;align-items:flex-start}
+.policy nav{flex:0 1 220px;display:flex;flex-direction:column;gap:8px}
+.policy nav a{display:flex;align-items:center;min-height:48px;padding:0 18px;border-radius:10px;background:#E6EAF0;font-weight:500;text-decoration:none}
+.policy nav a[aria-current]{background:var(--ink);color:#fff;font-weight:700}
+.policy article{flex:1 1 480px;min-width:0;background:#fff;border-radius:18px;padding:clamp(24px,4vw,48px);overflow-wrap:anywhere}
+.policy h2{font-size:28px}.policy h3{margin:26px 0 6px;font-size:20px;line-height:1.5}
+.policy article p,.policy article ul,.policy article ol{margin-top:10px}.policy h3+p{margin-top:0}.policy article ul,.policy article ol{padding-left:1.4em}
+.policy hr{margin:48px 0;border:0;border-top:2px solid var(--privacy)}
+/* 頁尾 */
+.foot{padding-block:56px 64px;display:flex;flex-wrap:wrap;gap:40px 64px;color:#fff}
+.foot>div{flex:1 1 280px}.foot img{width:260px;height:auto}
+.foot nav{flex:2 1 480px;display:flex;flex-wrap:wrap;gap:32px 40px}.foot nav div{flex:1 1 150px;display:flex;flex-direction:column}
+.foot h2{margin-bottom:6px;font-size:16px;font-weight:700;color:var(--soft)}.foot a{display:flex;align-items:center;min-height:40px;font-size:16px}.foot a:hover{color:var(--yellow)}
