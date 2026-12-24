@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <base href="/musicline/">
+  <meta charset="UTF-8">
+  <!-- D14: the page may talk to its own site only, so music cannot leave the
+       browser even by mistake. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self' blob:; object-src 'none'; form-action 'none'">
+  <meta name="description" content="Music Line：懶人音樂剪接 / effortless music cutting">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Music Line">
+  <link rel="apple-touch-icon" href="icons/Icon-192.png">
+  <link rel="icon" type="image/png" href="favicon.png">
+  <meta name="color-scheme" content="light dark">
+  <style>
+    body { background: #f1f4f3; }
+    #loading { position: fixed; inset: 0; display: grid; place-content: center;
+      padding: 24px; text-align: center; font: 16px/1.6 system-ui, sans-serif; color: #3d4a47; }
+    @media (prefers-color-scheme: dark) { body { background: #121419; } #loading { color: #c9cfd6; } }
+  </style>
+  <title>Music Line</title>
+  <link rel="manifest" href="manifest.json">
+</head>
+<body>
+  <div id="loading">載入中…<br>Loading…</div>
+  <noscript>Music Line 需要 JavaScript。/ Music Line needs JavaScript.</noscript>
+  <script src="app-d76c8cfe27c9/flutter_bootstrap.js" async></script>
+</body>
+</html>
