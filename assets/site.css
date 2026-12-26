@@ -34,7 +34,7 @@ h2{font-size:24px;font-weight:900;line-height:1.35}
 .icon{width:72px;height:72px;border-radius:17px}
 .group{display:flex;flex-direction:column;gap:14px}
 /* 首頁：每個分頁一塊介紹 */
-[data-tab=home] h1{font-size:clamp(36px,5.4vw,64px)}[data-tab=home] .intro p{font-size:21px;max-width:30em}
+[data-tab=home] h1{font-size:clamp(36px,5.4vw,64px)}[data-tab=home] .intro p{font-size:21px;max-width:none}
 .areas{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(420px,100%),1fr));gap:20px}
 .area{min-height:270px;padding:clamp(24px,3vw,36px);border-radius:18px;display:flex;flex-direction:column;gap:12px;text-decoration:none}
 .area:hover{color:var(--ink)}.area:hover h2{text-decoration:underline}
@@ -64,6 +64,9 @@ h2{font-size:24px;font-weight:900;line-height:1.35}
 /* 連結 */
 .linkgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(230px,100%),1fr));gap:14px}
 .linkgrid a{background:#fff;border-radius:14px;padding:18px 24px;min-height:84px;display:flex;flex-direction:column;justify-content:center;text-decoration:none;font-size:16px;overflow-wrap:anywhere}
+/* 有圖示的連結：圖示在左，文字兩行在右 */
+.linkgrid a:has(.social){display:grid;grid-template-columns:30px 1fr;column-gap:16px;align-content:center}.linkgrid .social{grid-row:span 2;align-self:center}
+.socials{display:grid;grid-template-columns:repeat(2,max-content);gap:18px clamp(12px,4vw,56px)}@media(max-width:350px){.socials{grid-template-columns:1fr}}.socials .social{width:30px;height:30px}.socials span{font-size:18px}
 .linkgrid a:hover b{text-decoration:underline}.linkgrid b{font-size:20px}
 /* 贊助 */
 .prices{list-style:none;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(230px,100%),1fr));gap:14px}
