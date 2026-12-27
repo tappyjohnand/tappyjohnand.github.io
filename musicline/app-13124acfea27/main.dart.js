@@ -59726,7 +59726,7 @@ aQ(){var s,r=this,q=null
 r.ba()
 r.r=new A.a51(r,r)
 r.a.toString
-s=A.dI(q,q,q,q,q,q,q,q,q,q,"tappyjohnand@gmail.com")
+s=A.dI(q,q,q,q,q,q,q,q,q,q,"ytchiang@tapineer.com")
 s=A.b7t(s)
 r.d=s
 s.a8(r.galJ())
@@ -97993,7 +97993,7 @@ $0(){var s,r
 this.a.ges().b_($.za(),t.fA)
 s=this.b.ga0x()
 r=A.aRl()
-r.href="mailto:tappyjohnand@gmail.com?subject="+A.Kr(2,s+" (web-v1.0.0)",B.aN,!1)
+r.href="mailto:ytchiang@tapineer.com?subject="+A.Kr(2,s+" (web-v1.0.2)",B.aN,!1)
 r.click()
 return null},
 $S:0}
@@ -98013,7 +98013,7 @@ q.push(A.ca(A.b([B.PE,A.fl(A.bY(A.b([A.ab(l.gYl(),m,m,m,m,B.bq,m,m),A.ab(l.gYk()
 q=A.ec(A.bY(q,B.a0,B.q,B.w,12),m,480)
 return A.aPH(A.b([A.th(!1,A.ab(l.gYg(),m,m,m,m,m,m,m),m,m,!0,m,m,new A.a9c(a,l),m,m),B.J7],r),q,!0,s)}}
 A.a9c.prototype={
-$0(){return A.bcJ(this.b.gAV(),"web-v1.0.0",this.a)},
+$0(){return A.bcJ(this.b.gAV(),"web-v1.0.2",this.a)},
 $S:0}
 A.a_1.prototype={
 K(a){var s=null,r=A.bf(a,B.K,t.J)
@@ -106489,7 +106489,7 @@ B.E=new A.uH(0,"none")
 B.Z=new A.uH(1,"hardEdge")
 B.cr=new A.uH(2,"antiAlias")
 B.cM=new A.uH(3,"antiAliasWithSaveLayer")
-B.LJ=new A.q5("tappyjohnand@gmail.com")
+B.LJ=new A.q5("ytchiang@tapineer.com")
 B.lr=new A.uL(0,"pasteable")
 B.ls=new A.uL(1,"unknown")
 B.a71=new A.td(1,"closeButton")
