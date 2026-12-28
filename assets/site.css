@@ -2,7 +2,7 @@
 @font-face{font-family:"Bricolage Grotesque";font-weight:500;font-display:swap;src:url(bricolage-500.woff2) format("woff2")}
 @font-face{font-family:"Bricolage Grotesque";font-weight:800;font-display:swap;src:url(bricolage-800.woff2) format("woff2")}
 :root{--ink:#1D1A2B;--muted:#55516A;--soft:#CFCBE0;--yellow:#FFD166;
---home:#FFFFFF;--games:#DCCBFA;--apps:#FFD166;--newsletter:#FFB9AE;--links:#A9DCEB;--privacy:#CFD5DF;
+--home:#FFFFFF;--games:#DCCBFA;--apps:#FFD166;--classes:#B9E3B0;--newsletter:#FFB9AE;--links:#A9DCEB;--privacy:#CFD5DF;
 --latin:"Bricolage Grotesque","Noto Sans TC",sans-serif}
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%}
@@ -18,9 +18,11 @@ h1,h2,h3,p,ul,ol{margin:0}img{display:block;max-width:100%;height:auto}
 .tabs a{display:flex;align-items:center;min-height:46px;padding:0 clamp(6px,1.8vw,24px);border-radius:12px 12px 0 0;font-size:clamp(13px,3.6vw,18px);font-weight:500;text-decoration:none;white-space:nowrap;color:var(--ink)}
 .tabs a[aria-current]{min-height:58px;font-weight:900}
 .tabs a:hover{color:var(--ink);text-decoration:underline}
-.t-home{background:var(--home)}.t-games{background:var(--games)}.t-apps{background:var(--apps)}.t-newsletter{background:var(--newsletter)}.t-links{background:var(--links)}
+.t-home{background:var(--home)}.t-games{background:var(--games)}.t-apps{background:var(--apps)}.t-classes{background:var(--classes)}.t-newsletter{background:var(--newsletter)}.t-links{background:var(--links)}
+/* 手機放不下六個標籤，改成兩排 */
+@media(max-width:620px){.top{padding-bottom:12px;gap:4px}.tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;width:100%;overflow:visible}.tabs a,.tabs a[aria-current]{min-height:44px;padding:0 4px;justify-content:center;border-radius:10px;font-size:15px}.tabs a[aria-current]{box-shadow:0 0 0 2px var(--ink),0 0 0 4px #fff}}
 main{min-height:600px;background:var(--home)}
-[data-tab=games] main{background:var(--games)}[data-tab=apps] main{background:var(--apps)}[data-tab=newsletter] main{background:var(--newsletter)}[data-tab=links] main{background:var(--links)}[data-tab=privacy] main{background:var(--privacy)}
+[data-tab=games] main{background:var(--games)}[data-tab=apps] main{background:var(--apps)}[data-tab=classes] main{background:var(--classes)}[data-tab=newsletter] main{background:var(--newsletter)}[data-tab=links] main{background:var(--links)}[data-tab=privacy] main{background:var(--privacy)}
 main>.wrap{padding-block:clamp(40px,5vw,64px) 88px;display:flex;flex-direction:column;gap:36px}
 /* 共用 */
 h1{font-size:clamp(38px,5vw,56px);font-weight:900;line-height:1.2}
@@ -43,6 +45,8 @@ h2{font-size:24px;font-weight:900;line-height:1.35}
 .works span{display:flex;align-items:center;gap:12px;font-weight:700}
 .works .icon{width:56px;height:56px;border-radius:13px;border:2px solid #fff}
 .works .num{font:800 44px/56px var(--latin)}.works .issue{flex:1 1 200px;line-height:1.5}
+.area.t-links{grid-column:1/-1;min-height:0}@media(min-width:900px){.area .socials{grid-template-columns:repeat(4,max-content)}}
+.lessons{flex-direction:column;gap:10px}.lessons i{font-style:normal;font-weight:900;font-size:24px;line-height:1.3}
 /* 遊戲 */
 .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(420px,100%),1fr));gap:24px}
 .card{background:#fff;border-radius:18px;overflow:hidden;display:flex;flex-direction:column}
@@ -58,6 +62,10 @@ h2{font-size:24px;font-weight:900;line-height:1.35}
 .app .screen{flex:0 1 290px;width:290px;height:auto}
 .rows{list-style:none;padding:0;border-bottom:2px solid}.rows li{padding:14px 0;border-top:2px solid;display:flex;flex-wrap:wrap;gap:0 20px}
 .rows strong{flex:0 0 6em}.rows span{flex:1 1 240px}
+/* 課表 */
+.lesson .when{padding:24px 28px;background:var(--ink);color:#fff;display:flex;flex-wrap:wrap;align-items:baseline;gap:0 18px}
+.lesson .when b{font-size:44px;font-weight:900;line-height:1.3}.lesson .when time{font:800 32px/1.3 var(--latin);color:var(--yellow)}
+.lesson .rows{border-bottom:0}.lesson .rows li:last-child{padding-bottom:0}.lesson .rows li{flex-wrap:nowrap}.lesson .rows strong{flex:0 0 3em}.lesson .rows span{flex:1 1 0}
 /* 電子報：照片當背景，底部的舞台地板往下延伸成整頁底色 */
 [data-tab=newsletter] main{background:#DDB398}
 .hero{position:relative;color:#fff}
