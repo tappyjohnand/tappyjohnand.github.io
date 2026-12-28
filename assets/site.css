@@ -58,7 +58,16 @@ h2{font-size:24px;font-weight:900;line-height:1.35}
 .app .screen{flex:0 1 290px;width:290px;height:auto}
 .rows{list-style:none;padding:0;border-bottom:2px solid}.rows li{padding:14px 0;border-top:2px solid;display:flex;flex-wrap:wrap;gap:0 20px}
 .rows strong{flex:0 0 6em}.rows span{flex:1 1 240px}
-/* 電子報 */
+/* 電子報：照片當背景，底部的舞台地板往下延伸成整頁底色 */
+[data-tab=newsletter] main{background:#DDB398}
+.hero{position:relative;color:#fff}
+.hero::before{content:"";position:absolute;inset:0 0 -150px;background:url(newsletter-hero.jpg) 50% 92%/cover;-webkit-mask-image:linear-gradient(#000 calc(100% - 210px),transparent);mask-image:linear-gradient(#000 calc(100% - 210px),transparent)}
+.hero::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(20,14,12,.86),rgba(20,14,12,.55) 48%,rgba(20,14,12,0) 78%);-webkit-mask-image:linear-gradient(#000 70%,transparent);mask-image:linear-gradient(#000 70%,transparent)}
+.hero .wrap,.hero+.wrap{position:relative;z-index:1}
+.hero .wrap{min-height:clamp(380px,36vw,540px);padding-block:clamp(40px,5vw,64px);display:flex;flex-direction:column;justify-content:center;gap:28px}
+.hero .intro p{max-width:24em}.hero .btn.main,.hero .btn.main:hover{background:var(--yellow);border-color:var(--yellow);color:var(--ink)}
+.hero+.wrap{padding-top:48px}.keep{white-space:nowrap}
+@media(max-width:700px){.hero::before{background-position:88% 100%;background-size:auto 100%}.hero::after{background:linear-gradient(180deg,rgba(20,14,12,.84),rgba(20,14,12,.62) 50%,rgba(20,14,12,0) 76%)}.hero .wrap{min-height:540px;justify-content:flex-start}}
 .issues{border-bottom:2px solid}.issues a{display:flex;flex-wrap:wrap;gap:4px 28px;align-items:baseline;padding:20px 0;border-top:2px solid;text-decoration:none;color:var(--ink)}
 .issues a:hover b{text-decoration:underline}.issues i{flex:0 0 60px;font:800 26px var(--latin)}.issues b{flex:1 1 260px;font-size:20px;line-height:1.5}.issues time{font-size:16px}
 /* 連結 */
