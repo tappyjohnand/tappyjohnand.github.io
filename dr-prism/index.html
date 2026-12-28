@@ -1,0 +1,703 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<title>稜鏡博士 Dr. Prism</title>
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="稜鏡博士">
+<meta name="theme-color" content="#dff3f4">
+<meta name="description" content="稜鏡博士：推動鏡子和稜鏡，讓光替你開門。50 關雷射推箱子益智遊戲，免安裝，電腦和手機都能玩。">
+<meta property="og:type" content="website">
+<meta property="og:title" content="稜鏡博士 Dr. Prism">
+<meta property="og:description" content="推動鏡子和稜鏡，讓光替你開門。50 關雷射推箱子益智遊戲，電腦和手機都能玩。">
+<meta property="og:url" content="https://tapineer.com/dr-prism/">
+<meta property="og:image" content="https://tapineer.com/dr-prism/assets/icon-512.png">
+<meta name="twitter:card" content="summary">
+<link rel="canonical" href="https://tapineer.com/dr-prism/">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="assets/icon-192.png">
+<link rel="apple-touch-icon" href="assets/icon-192.png">
+<style>
+  html, body { margin: 0; height: 100%; background: #dff3f4; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; overscroll-behavior: none; overflow: hidden; }
+  body { font-variant-numeric: tabular-nums; }
+  canvas { display: block; margin: 0 auto; }
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<div id="safe" style="position:fixed;visibility:hidden;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)"></div>
+<script src="config.js"></script>
+<script src="core.js?v=7"></script>
+<script src="levels.js?v=8"></script>
+<script src="music.js?v=5"></script>
+<script>
+'use strict';
+// The one-shot's starter: only what the checks read. Keep the fixed step, the clock hook,
+// window.game and the play and figures scenes. Everything else is the game's own: replace
+// what is marked "the game", and draw every figure in the brief's look, in 2D or with three.js.
+
+// ---- Built to be checked ----------------------------------------------------------------
+const params = new URLSearchParams();
+const tune = new Proxy({}, { get: (_, k) => CONFIG[k].value }); // live: tune.speed is CONFIG.speed.value
+const STEP = 1 / 60;            // simulation step in seconds; motion is per second, never per frame
+let W = 1280, H = 720;          // logical size: 1280 x 720 lying down, 720 wide and as tall as the phone standing up
+let TALL = false, TOP = 0, FOOT = 0; // TALL: the upright phone layout; TOP and FOOT keep clear of the notch and the home bar
+const PIXEL = false;            // pixel looks: whole-number scale, no smoothing
+const FONT = '"Microsoft JhengHei UI", "PingFang TC", "Noto Sans TC", sans-serif';
+const TITLE = '稜鏡博士', TITLE_EN = 'Dr. Prism', LINE = '推動鏡子和稜鏡，讓光替你開門';
+const named = (name, key) => TALL ? name : `${name}　${key}`; // a phone has no keys to name
+const clock = window.GAME_CLOCK || { now: () => performance.now() / 1000 }; // a check may inject one
+const CHEAP = params.get('render') === 'cheap'; // a headless shot or check: 3D draws cheap; players never see it
+let seed;
+function rng() { // mulberry32; every gameplay random call reads this, never Math.random
+  seed = (seed + 0x6D2B79F5) | 0;
+  let t = Math.imul(seed ^ (seed >>> 15), seed | 1);
+  t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+}
+const events = []; // window.game.events: anything the game wants a run to see
+
+// ---- Screen ---------------------------------------------------------------------------
+const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d');
+function fit() { // fills the window at any size and pixel ratio
+  TALL = innerHeight > innerWidth * 1.05;
+  W = TALL ? 720 : 1280; H = TALL ? Math.round(Math.max(1120, Math.min(1640, 720 * innerHeight / innerWidth))) : 720;
+  const k = Math.min(innerWidth / W, innerHeight / H), safe = getComputedStyle(document.getElementById('safe'));
+  TOP = TALL ? parseFloat(safe.paddingTop) / k || 0 : 0; FOOT = TALL ? parseFloat(safe.paddingBottom) / k || 0 : 0;
+  const s = PIXEL ? Math.max(1, Math.floor(k)) : k;
+  const r = PIXEL ? 1 : s * (devicePixelRatio || 1);
+  canvas.width = Math.round(W * r); canvas.height = Math.round(H * r);
+  canvas.style.width = Math.round(W * s) + 'px'; canvas.style.height = Math.round(H * s) + 'px';
+  canvas.style.marginTop = Math.max(0, Math.floor((innerHeight - H * s) / 2)) + 'px';
+  canvas.style.imageRendering = PIXEL ? 'pixelated' : 'auto';
+  ctx.setTransform(r, 0, 0, r, 0, 0); ctx.imageSmoothingEnabled = !PIXEL;
+}
+addEventListener('resize', () => { fit(); drawFrame(); }); fit(); // resizing wipes the canvas: draw again at once
+function clear(c) { ctx.fillStyle = c; ctx.fillRect(0, 0, W, H); }
+function text(s, x, y, size, c, align = 'center') {
+  ctx.fillStyle = c; ctx.font = `bold ${size}px ${FONT}`; ctx.textAlign = align;
+  ctx.textBaseline = 'middle'; ctx.fillText(s, x, y);
+}
+
+// ---- Input: keys by position (event.code), OS key repeat ignored ------------------------
+const down = new Set(), hit = new Set();
+const pressed = code => hit.has(code); // true for one step after the key goes down
+addEventListener('keydown', e => {
+  startAudio();
+  if (!e.repeat) { down.add(e.code); hit.add(e.code); }
+  if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault();
+});
+addEventListener('keyup', e => down.delete(e.code));
+// A tap presses the drawn button under it. On a phone, pressing anywhere else walks towards that side of the
+// researcher, and holding repeats like a held key. A swipe turns the pages of the level list.
+let buttons = [], field = null; // field: the play area, and where the board sits in it, set when it is drawn
+function wayAt(p) { // the arrow for a press at p, or null outside the play area and right on her
+  if (scene !== 'play' || !field || p.y < field.y || p.y > field.y + field.h) return null;
+  const L = state.L, k = field.k, dx = p.x - field.ox - (state.player % L.w + 0.5) * k, dy = p.y - field.oy - ((state.player / L.w | 0) + 0.5) * k;
+  if (Math.hypot(dx, dy) < k * 0.4) return null;
+  // How far the press goes towards each edge of the screen, not a plain 45 degree split: a phone is taller than wide,
+  // so a thumb at the side counts as sideways even when it is well above or below her. Walls never change the answer.
+  const share = (d, room) => Math.abs(d) / Math.max(room, k * 3);
+  const wide = share(dx, dx > 0 ? W - p.x + dx : p.x - dx) * 1.3 > share(dy, Math.min(k * 5.5, dy > 0 ? field.y + field.h - p.y + dy : p.y - dy - field.y));
+  return wide ? (dx > 0 ? 'ArrowRight' : 'ArrowLeft') : dy > 0 ? 'ArrowDown' : 'ArrowUp';
+}
+const touches = new Map();
+const spot = e => { const b = canvas.getBoundingClientRect(); return { x: (e.clientX - b.left) * W / b.width, y: (e.clientY - b.top) * H / b.height }; };
+const under = p => buttons.find(n => p.x >= n.x - 4 && p.x <= n.x + n.w + 4 && p.y >= n.y - 8 && p.y <= n.y + n.h + 8);
+addEventListener('pointerdown', e => {
+  startAudio(); const p = spot(e), b = under(p);
+  const way = !b && (TALL || e.pointerType === 'touch') ? wayAt(p) : null;
+  touches.set(e.pointerId, { p, b, way, swiped: false });
+  if (way) { down.add(way); hit.add(way); }
+});
+addEventListener('pointermove', e => {
+  const t = touches.get(e.pointerId); if (!t || t.swiped || scene === 'play') return;
+  const p = spot(e), dx = p.x - t.p.x, dy = p.y - t.p.y; if (Math.hypot(dx, dy) < 34) return;
+  t.swiped = true;
+  const way = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'Right' : 'Left') : (dy > 0 ? 'Down' : 'Up');
+  hit.add('Swipe' + way);
+});
+function lift(e) {
+  const t = touches.get(e.pointerId); if (!t) return; touches.delete(e.pointerId);
+  if (e.type === 'pointerup' && !awake) hit.add('Wake');
+  if (t.way) down.delete(t.way);
+  else if (e.type === 'pointerup' && t.b && !t.swiped) { const b = under(spot(e)); if (b && b.code === t.b.code) hit.add(b.code); }
+}
+addEventListener('pointerup', lift); addEventListener('pointercancel', lift);
+addEventListener('contextmenu', e => e.preventDefault());
+addEventListener('blur', () => down.clear());
+
+// ---- Audio: started on first input, mute on M --------------------------------------------
+let audio = null, muted = false;
+function startAudio() {
+  if (!audio) {
+    const ac = window.GAME_AUDIO || new (window.AudioContext || window.webkitAudioContext)(); // a check may inject one
+    const out = ac.createGain(); out.gain.value = muted ? 0 : tune.volume;
+    out.connect(ac.destination);
+    const song = ac.createGain(); song.connect(out);
+    const fx = ac.createDynamicsCompressor(); fx.threshold.value = -8; fx.knee.value = 4; fx.ratio.value = 16; fx.attack.value = 0.002; fx.release.value = 0.12; fx.connect(out); // stacked effects never clip
+    audio = { ac, out, song, fx, next: 0, i: 0, hush: 0 };
+  }
+  if (audio.ac.state !== 'running') audio.ac.resume();
+}
+for (const type of ['pointerup', 'touchend', 'click']) addEventListener(type, startAudio); // phones allow sound only once the finger lifts
+function setMuted(m) { muted = m; if (audio) audio.out.gain.value = m ? 0 : tune.volume; }
+addEventListener('tune', () => setMuted(muted)); // the tweak panel (an add-on), when added, moved a value: the volume follows
+let musicOn = true;
+function musicStep() { // keeps the tune written a quarter of a second ahead on the audio clock
+  if (!audio || (audio.ac.state !== 'running' && !window.GAME_AUDIO)) return;
+  const now = audio.ac.currentTime, six = 15 / tune.music_tempo;
+  const want = !musicOn ? 0 : now < audio.hush ? tune.music_volume * tune.music_duck : tune.music_volume; // the song steps back for the fanfare
+  audio.song.gain.value += (want - audio.song.gain.value) * 0.12;
+  if (audio.next < now) audio.next = now + 0.05;
+  while (audio.next < now + 0.25) {
+    if (musicOn) { MUSIC.play(audio.ac, audio.song, audio.i, audio.next, six, state.n); audio.i = (audio.i + 1) % MUSIC.length; }
+    audio.next += six;
+  }
+}
+function tone(freq, dur, type = 'square', vol = 0.3, wait = 0, over = false) {
+  if (!audio || muted) return;
+  const t = audio.ac.currentTime + wait, o = audio.ac.createOscillator(), g = audio.ac.createGain();
+  o.type = type; o.frequency.value = freq;
+  g.gain.setValueAtTime(vol * tune.sfx_volume, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+  o.connect(g).connect(audio.fx); o.start(t); o.stop(t + dur);
+  if (freq < 320 && !over) tone(freq * 3, dur, 'triangle', vol * 0.55, wait, true); // small speakers drop low notes: this one carries them
+}
+
+// ---- The look: a bright optics lab, drawn in 64-unit squares ------------------------------
+const INK = '#33415c', PAPER = '#ffffff', BG = '#dff3f4', BEAM = '#ff2f6d';
+// The colours of light by their bits: 1 red, 2 green, 4 blue, and what they add up to.
+const LIGHT = { 1: BEAM, 2: '#19b34a', 3: '#f2b200', 4: '#2a7bff', 5: '#b13cf5', 6: '#0fb5d1', 7: '#ffffff' };
+const CASE = { 1: '#ff7f9f', 2: '#7fd89a', 3: '#ffd766', 4: '#86b6ff', 5: '#d59aff', 6: '#84e0ee', 7: '#f3f6fb' };
+// A receiver, its door, lock and key all wear the colour of the light they want. Things worked by weight are brown,
+// and a door that waits for several colours is grey, with a lamp of each colour. The channel's sign tells apart
+// two doors of one colour.
+const WEAR = {
+  0: { main: '#b9773a', pale: '#f0d9bd', dark: '#80501f' }, 1: { main: '#ff2f6d', pale: '#ffd0dd', dark: '#b71f4d' },
+  2: { main: '#19b34a', pale: '#c4f0cf', dark: '#0f7a32' }, 3: { main: '#f2b200', pale: '#ffeeb0', dark: '#a87a00' },
+  4: { main: '#2a7bff', pale: '#cfe0ff', dark: '#1a54b8' }, 5: { main: '#b13cf5', pale: '#ecd2ff', dark: '#7a22b0' },
+  6: { main: '#0fb5d1', pale: '#c5f1f8', dark: '#0a7c90' }, 7: { main: '#ffffff', pale: '#f3f6fb', dark: '#7f93b8' },
+  many: { main: '#7787a3', pale: '#dfe6ef', dark: '#48566f' },
+};
+const SIGNS = ['drop', 'tri', 'square'];
+const wear = (c, ch = 0) => ({ ...WEAR[c], sign: c === 7 ? WEAR[7].dark : WEAR[c].main, shape: SIGNS[ch] });
+function wearOf(L, ch) { // what a channel's doors and plates wear in this level
+  const all = [...new Set(L.receivers.filter(r => r.ch === ch).map(r => r.c))];
+  return wear(all.length > 1 ? 'many' : all.length ? all[0] : 0, ch);
+}
+const lamp = (n, x, y, w) => rr(x, y, w, w, 3, n.on ? WEAR[n.c].main : '#48566f', n.on ? INK : WEAR[n.c].main, 2); // one thing a door waits for
+function rr(x, y, w, h, r, fill, stroke, lw = 2.5) {
+  ctx.beginPath(); ctx.roundRect(x, y, w, h, r);
+  if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+  if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = lw; ctx.stroke(); }
+}
+function poly(pts, fill, stroke, lw = 2.5) {
+  ctx.beginPath(); pts.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); ctx.closePath();
+  ctx.lineJoin = 'round';
+  if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+  if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = lw; ctx.stroke(); }
+}
+function oval(x, y, rx, ry, fill, stroke, lw = 2.5) {
+  ctx.beginPath(); ctx.ellipse(x, y, rx, ry, 0, 0, 7);
+  if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+  if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = lw; ctx.stroke(); }
+}
+function line(x1, y1, x2, y2, c, lw) {
+  ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2);
+  ctx.strokeStyle = c; ctx.lineWidth = lw; ctx.lineCap = 'round'; ctx.stroke();
+}
+function badge(k, x, y, r, fill, stroke) { // the sign a door shares with what opens it
+  const s = k.shape;
+  if (s === 'tri') poly([[x, y - r], [x + r, y + r * 0.8], [x - r, y + r * 0.8]], fill, stroke, 2);
+  else if (s === 'square') rr(x - r * 0.85, y - r * 0.85, r * 1.7, r * 1.7, 2, fill, stroke, 2);
+  else {
+    ctx.beginPath(); ctx.moveTo(x, y - r * 1.2);
+    ctx.bezierCurveTo(x + r * 1.5, y + r * 0.3, x + r * 0.7, y + r, x, y + r);
+    ctx.bezierCurveTo(x - r * 0.7, y + r, x - r * 1.5, y + r * 0.3, x, y - r * 1.2);
+    ctx.fillStyle = fill; ctx.fill(); if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = 2; ctx.stroke(); }
+  }
+}
+function star(x, y, r, on) {
+  const p = []; for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, q = i % 2 ? r * 0.48 : r; p.push([x + Math.cos(a) * q, y + Math.sin(a) * q]); }
+  poly(p, on ? '#ffc72e' : '#e3e9ee', on ? '#c98a00' : '#b4c0cb', Math.max(1.5, r / 9));
+}
+
+// Every piece draws in a 64 x 64 square with its corner at 0,0.
+const figures = {
+  '$'() { // crate: a taped parcel with a "this way up" label
+    rr(8, 14, 48, 44, 5, '#c98d4e', '#7d5227'); rr(8, 8, 48, 38, 5, '#eab676', '#7d5227');
+    rr(27, 9, 10, 36, 0, '#f7dcae'); line(10, 27, 54, 27, '#cf9857', 2);
+    poly([[46, 14], [51, 21], [41, 21]], '#7d5227'); line(46, 21, 46, 25, '#7d5227', 3);
+  },
+};
+// Mirrors, splitters and prisms are drawn on their own, with nothing under them but a shadow.
+// a is how much of the last turn is still to go, so the piece itself is seen going round.
+for (const k of ['/', '\\', '-', '|']) figures[k] = a => spun((CORE.LIE[k] - (a || 0)) * Math.PI / 4, mirror);
+for (const k of ['%', '&', '=', 'I']) figures[k] = a => spun((CORE.LIE[k] - (a || 0)) * Math.PI / 4, splitter);
+for (const k of ['u', 'r', 'd', 'l']) figures[k] = a => spun(('urdl'.indexOf(k) - (a || 0)) * Math.PI / 2, prism);
+function spun(angle, draw) { // the shadow falls straight down whichever way the piece lies
+  for (const shadow of [true, false]) { ctx.save(); ctx.translate(32, shadow ? 37 : 32); ctx.rotate(angle); if (draw !== prism) ctx.scale(1.06, 1.3); draw(shadow); ctx.restore(); }
+}
+for (const k in CORE.CARTS) figures[k] = (a, it) => laserBox(CORE.CARTS[k], it ? it.c : 1, a || 0, true);
+const SHADE = 'rgba(51,65,92,.22)';
+function mirror(shadow) { // a bar of blue glass in two metal clamps
+  if (shadow) { rr(-29, -7, 58, 14, 6, SHADE); return; }
+  rr(-28, -6.5, 56, 13, 4, '#5fc9ea', INK, 2.5); line(-17, -2, 10, -2, '#f4fdff', 3);
+  rr(-30, -8, 10, 16, 4, '#dbe6f0', INK, 2.5); rr(20, -8, 10, 16, 4, '#dbe6f0', INK, 2.5);
+}
+function splitter(shadow) { // a violet pane cut into strips: half the light gets through the gaps
+  if (shadow) { rr(-29, -7, 58, 14, 2, SHADE); return; }
+  rr(-29, -7.5, 58, 15, 2, '#efe4ff', '#5b35a8', 2.5);
+  for (const x of [-23, -9, 5, 19]) rr(x - 1, -4.5, 7, 9, 1, '#8f63dc');
+}
+function prism(shadow) { // point up; the wide base, where the light bends to, carries the rainbow
+  const body = [[0, -29], [27, 22], [-27, 22]];
+  if (shadow) { poly(body, SHADE); return; }
+  poly(body, '#dff9ff', INK); poly([[-2, -18], [-5, 8], [-15, 8]], '#ffffff');
+  [['#ff6b8b', -25], ['#ffb84d', -12.5], ['#5fd6a0', 0], ['#6d8bff', 12.5]].forEach(([c, x]) => { ctx.fillStyle = c; ctx.fillRect(x, 13, 12.6, 8); });
+  poly(body, null, INK); line(-22, 12, 22, 12, INK, 1.5);
+}
+function researcher(face, walk, lit) { // face: 0 east, 2 south, 4 west, 6 north
+  const b = Math.sin(walk * Math.PI) * 3, side = face === 0 ? 1 : face === 4 ? -1 : 0, back = face === 6;
+  oval(32, 58, 17, 5, 'rgba(51,65,92,.2)');
+  rr(22, 50 - (walk > 0 && walk < 0.5 ? 3 : 0), 8, 9, 3, '#40507a', INK, 2); rr(34, 50 - (walk >= 0.5 ? 3 : 0), 8, 9, 3, '#40507a', INK, 2);
+  ctx.save(); ctx.translate(0, -b);
+  poly([[22, 30], [42, 30], [48, 53], [16, 53]], PAPER, INK); // lab coat
+  if (!back) { poly([[27, 30], [37, 30], [32 + side * 3, 40]], '#ff9d5c'); line(32 + side * 3, 40, 32 + side * 3, 52, '#b8c6d6', 2); rr(37 - side * 2, 42, 6, 6, 1, '#d8f3f0', '#8fa3b8', 1.5); }
+  else line(32, 40, 32, 52, '#b8c6d6', 2);
+  rr(12, 33, 8, 14, 4, PAPER, INK); rr(44, 33, 8, 14, 4, PAPER, INK);
+  oval(32 - side * 9, 0, 7, 6, '#7a4a2f', INK); // bun
+  oval(32, 17, 18, 16, '#7a4a2f', INK);
+  if (!back) {
+    ctx.save(); ctx.beginPath(); ctx.ellipse(32, 17, 16.6, 14.6, 0, 0, 7); ctx.clip();
+    oval(32 + side * 6, 24, 15, 13, '#ffe0c7'); ctx.restore();
+    const ex = 32 + side * 7;
+    rr(ex - 8, 20, 4, 6, 2, INK); rr(ex + 4, 20, 4, 6, 2, INK);
+    oval(ex - 9, 28, 3, 1.8, '#ffab9b'); oval(ex + 9, 28, 3, 1.8, '#ffab9b');
+    line(ex - 2, 29, ex + 2, 29, '#b5563f', 2);
+  }
+  rr(15 + side * 2, 8, 34, 8, 4, '#26b5c4', INK, 2); if (!back) line(21 + side * 3, 11, 30 + side * 3, 11, '#c9f7fb', 2.5); // goggles pushed up
+  ctx.restore();
+  if (lit) { ctx.globalAlpha = 0.35; oval(32, 32, 27, 31, '#ff8fb4'); ctx.globalAlpha = 1; }
+}
+function laserBox(d, c = 1, a = 0, wheels = false) { // a laser; the ones on wheels can be pushed about
+  ctx.save(); ctx.translate(32, 32); ctx.rotate(d * Math.PI / 4 - a * Math.PI / 2);
+  if (wheels) for (const [x, y] of [[-17, -23], [5, -23], [-17, 15], [5, 15]]) rr(x, y, 13, 8, 3, '#40507a', INK, 2);
+  rr(-22, -17, 36, 34, 7, CASE[c], INK); rr(12, -10, 18, 20, 4, '#5a6785', INK); rr(26, -5, 6, 10, 2, LIGHT[c], c === 7 ? '#8aa0c0' : null, 1.5);
+  if (c === 7) [1, 2, 4].forEach((b, i) => line(-14 + i * 7, -9, -14 + i * 7, 9, LIGHT[b], 3.5)); else for (const x of [-14, -7, 0]) line(x, -9, x, 9, LIGHT[c], 3);
+  ctx.restore();
+}
+function receiver(k, on) { // a dish in the colour of the light it wants, round the sign of its door
+  if (on) { ctx.globalAlpha = 0.5; oval(32, 32, 36, 36, k.pale); ctx.globalAlpha = 1; }
+  const p = []; for (let i = 0; i < 16; i++) { const a = i * Math.PI / 8, r = i % 2 ? 21 : 27; p.push([32 + Math.cos(a) * r, 32 + Math.sin(a) * r]); }
+  poly(p, on ? k.main : '#93a0b5', INK); oval(32, 32, 16, 16, k.pale, INK, 2); badge(k, 32, 33, 9, k.sign); // pale with a deep sign, like the plates
+}
+function brackets() { // four steel corners screwed to the floor: this piece turns but does not move
+  for (const [x, y, u, v] of [[5, 5, 1, 1], [59, 5, -1, 1], [5, 59, 1, -1], [59, 59, -1, -1]]) {
+    poly([[x, y], [x + 17 * u, y], [x + 17 * u, y + 6 * v], [x + 6 * u, y + 6 * v], [x + 6 * u, y + 17 * v], [x, y + 17 * v]], '#8c9bb5', INK, 1.8);
+    oval(x + 5 * u, y + 5 * v, 2, 2, '#eef3fa', INK, 1);
+  }
+}
+function plate(c, on) {
+  rr(5, 5, 54, 54, 10, c.dark); rr(5, on ? 5 : 1, 54, 52, 10, on ? c.main : c.pale, c.dark); badge(c, 32, on ? 32 : 28, 12, on && c.sign === c.main ? '#fff' : c.sign);
+}
+function door(c, open, sideways, needs, over) { // two leaves that slide into the walls; a lamp for each thing it waits for
+  const gap = open * 26;
+  ctx.save(); if (sideways) { ctx.translate(64, 0); ctx.rotate(Math.PI / 2); }
+  if (!over) rr(0, 14, 64, 36, 2, c.pale);
+  rr(0, 12, 32 - gap, 40, 4, c.main, c.dark); rr(32 + gap, 12, 32 - gap, 40, 4, c.main, c.dark);
+  ctx.restore();
+  if (open < 0.5) { oval(32, 32, 14, 14, '#fff', c.dark); badge(c, 32, 33, 8, c.sign); }
+  needs.forEach((n, i) => { const y = 32 + (i - (needs.length - 1) / 2) * 15; if (needs.length > 1 || open < 0.5) lamp(n, sideways ? 50 : 4, y - 5, 10); });
+}
+// The way out. v runs 0 to 1: a key flies in (to KEY_IN), turns, the lock drops, the door swings open.
+// An exit with no lock is the same door, standing open.
+const KEY_IN = 0.45, KEY_TURN = 0.6, LOCK_OFF = 0.78;
+const part = (v, a, b) => { const k = Math.max(0, Math.min(1, (v - a) / (b - a))); return k * k * (3 - 2 * k); };
+function exitDoor(c, v, needs, opening, t) {
+  const sw = part(v, KEY_TURN, 1);
+  rr(3, 3, 58, 58, 8, '#fff1b8', '#e0a800'); rr(12, 7, 40, 50, 5, '#c98d4e', INK); // mat and frame
+  rr(16, 11, 32, 46, 2, '#8fdcff'); poly([[16, 57], [48, 57], [42, 42], [22, 42]], '#e9fbff'); // daylight outside
+  if (sw > 0.6) { const k = Math.sin(t * 4) * 1.5; poly([[36 + k, 22], [45 + k, 29], [36 + k, 36]], '#21a35b', INK, 2); }
+  const x = 48 - 21 * sw, d = 5 * sw; // the leaf, hinged on the left
+  poly([[16, 11], [x, 11 + d], [x, 57 + d], [16, 57]], '#ffb347', INK);
+  if (sw < 0.5) { poly([[20, 16], [x - 4, 16 + d], [x - 4, 24 + d], [20, 24]], '#ffd08a', '#c98d4e', 1.5); poly([[20, 46], [x - 4, 46 + d], [x - 4, 53 + d], [20, 53]], '#ffd08a', '#c98d4e', 1.5); }
+  oval(x - 4, 36 + d, 1.8, 2.6, INK);
+  const off = part(v, KEY_TURN, LOCK_OFF);
+  if (c && off < 1) { // the padlock, in its colour and with its sign
+    const pop = opening ? part(v, KEY_IN, KEY_TURN) * 5 : 0;
+    ctx.save(); ctx.globalAlpha *= 1 - off; ctx.translate(32, 36 + off * 16); ctx.rotate(off * 0.5);
+    ctx.beginPath(); ctx.moveTo(-8, 0); ctx.lineTo(-8, -8 - pop); ctx.arc(0, -8 - pop, 8, Math.PI, 0); ctx.lineTo(8, pop ? -5 - pop : 0); ctx.lineCap = 'butt';
+    ctx.strokeStyle = INK; ctx.lineWidth = 8; ctx.stroke(); ctx.strokeStyle = '#dbe6f0'; ctx.lineWidth = 3.5; ctx.stroke();
+    rr(-14, -3, 28, 22, 5, c.main, INK); oval(0, 8, 8, 8, '#fff'); badge(c, 0, 9, 5, c.sign); ctx.restore();
+  }
+  if (c && needs.length > 1) needs.forEach((n, i) => lamp(n, 32 + (i - (needs.length - 1) / 2) * 14 - 5, 0, 10));
+}
+function key(c, turn) { // drawn round its own bit, so it turns in the lock
+  ctx.save(); ctx.rotate(turn);
+  ctx.globalAlpha *= 0.4; oval(0, 10, 20, 24, c.pale); ctx.globalAlpha /= 0.4;
+  rr(-3, -2, 6, 20, 2, '#ffd43b', INK, 2); rr(2, 0, 7, 4, 1, '#ffd43b', INK, 2); rr(2, 7, 5, 4, 1, '#ffd43b', INK, 2);
+  oval(0, 24, 10, 10, '#ffd43b', INK, 2.5); oval(0, 24, 5, 5, c.main, INK, 2); ctx.restore();
+}
+
+// Draws a level: v = { player, items, light, face, slide, ... } in squares of `size` pixels.
+function drawBoard(L, v, ox, oy, size, t) {
+  ctx.save(); ctx.translate(ox, oy); ctx.scale(size / 64, size / 64);
+  const at = (i, f) => { ctx.save(); ctx.translate(i % L.w * 64, (i / L.w | 0) * 64); f(); ctx.restore(); };
+  const isWall = (x, y) => x >= 0 && y >= 0 && x < L.w && y < L.h && L.tile[y * L.w + x] === '#';
+  rr(-6, -2, L.w * 64 + 12, L.h * 64 + 16, 22, 'rgba(51,65,92,.16)');
+  for (let i = 0; i < L.tile.length; i++) {
+    const x = i % L.w, y = i / L.w | 0;
+    if (L.tile[i] !== '.') continue;
+    ctx.fillStyle = (x + y) % 2 ? '#f6fbf7' : '#e9f5ee'; ctx.fillRect(x * 64, y * 64, 64.5, 64.5);
+  }
+  if (L.exit >= 0 && !(L.exit in L.doorAt)) at(L.exit, () => exitDoor(null, 1, [], false, t));
+  L.plates.forEach((p, n) => at(p.i, () => plate(wearOf(L, p.ch), v.light.plateOn[n])));
+  L.doors.forEach((d, n) => at(d.i, () => {
+    const x = d.i % L.w, y = d.i / L.w | 0;
+    const needs = [...L.receivers.map((r, k) => r.ch === d.ch ? { on: v.light.lit[k], c: r.c } : null), ...L.plates.map((p, k) => p.ch === d.ch ? { on: v.light.plateOn[k], c: 0 } : null)].filter(Boolean), look = wearOf(L, d.ch);
+    if (d.exit) { exitDoor(look, v.doors ? v.doors[n] : +v.light.open[n], needs, v.light.open[n], t); return; }
+    if (!v.items.some(it => it.i === d.i)) door(look, v.doors ? v.doors[n] : +v.light.open[n], isWall(x, y - 1) && isWall(x, y + 1), needs);
+  }));
+  for (let i = 0; i < L.tile.length; i++) {
+    if (L.tile[i] !== '#') continue;
+    const x = i % L.w, y = i / L.w | 0;
+    ctx.fillStyle = '#a9c9e8'; ctx.fillRect(x * 64 - 0.3, y * 64 - 0.3, 64.8, 64.8);
+    if (!isWall(x, y + 1)) { ctx.fillStyle = '#6f97c4'; ctx.fillRect(x * 64 - 0.3, y * 64 + 48, 64.8, 17); ctx.fillStyle = '#5b82b0'; ctx.fillRect(x * 64 - 0.3, y * 64 + 61, 64.8, 4); }
+    if (!isWall(x, y - 1)) { ctx.fillStyle = '#d3e6f7'; ctx.fillRect(x * 64 - 0.3, y * 64, 64.8, 7); }
+  }
+  L.emitters.forEach(e => at(e.i, () => laserBox(e.d, e.c)));
+  L.receivers.forEach((r, n) => at(r.i, () => receiver(wear(r.c, r.ch), v.light.lit[n])));
+  const s = v.slide === undefined ? 1 : v.slide, back = 1 - s;
+  v.items.forEach((it, n) => at(it.i, () => {
+    if (v.pushed === n) ctx.translate(-CORE.DX[v.dir] * 64 * back, -CORE.DY[v.dir] * 64 * back);
+    if (it.fix) brackets();
+    if (v.dead && !it.fix && cornered(L, it.i)) ctx.globalAlpha = 0.45;
+    const shutIn = it.i in L.doorAt && !v.light.open[L.doorAt[it.i]], near = it.r && !shutIn && v.player >= 0 && beside(L, v.player, it.i);
+    if (near && v.want) { const z = 1.04 + 0.05 * Math.sin(t * 7); ctx.translate(32, 32); ctx.scale(z, z); ctx.translate(-32, -32); } // it breathes when Space would turn it
+    figures[it.k](v.turned && near ? back : 0, it);
+  }));
+  L.doors.forEach((d, n) => { // a door with a piece in it is drawn over the piece: shut, its leaves grip it
+    if (!d.exit && v.items.some(it => it.i === d.i)) at(d.i, () => door(wearOf(L, d.ch), Math.max(0.5, v.doors ? v.doors[n] : +v.light.open[n]), isWall(d.i % L.w, (d.i / L.w | 0) - 1) && isWall(d.i % L.w, (d.i / L.w | 0) + 1), [], true));
+  });
+  if (v.before && back > 0) { beams(L, v.before, back * 0.8, t); beams(L, v.light, s, t); } else beams(L, v.light, 1, t);
+  if (v.player >= 0) at(v.player, () => {
+    if (v.moved) ctx.translate(-CORE.DX[v.dir] * 64 * back, -CORE.DY[v.dir] * 64 * back);
+    if (v.bump > 0) { const k = Math.sin(v.bump * Math.PI) * 7; ctx.translate(CORE.DX[v.face] * k, CORE.DY[v.face] * k); }
+    researcher(v.face, v.moved && back > 0 ? s : 0, v.light.segs.some(q => q.end === 'player'));
+  });
+  if (v.doors && v.keyFrom >= 0) L.doors.forEach((d, n) => { // the key leaves whatever was switched on last
+    const o = v.doors[n]; if (!d.exit || !v.light.open[n] || o <= 0 || o >= KEY_TURN) return;
+    const k = part(o, 0, KEY_IN), a = [v.keyFrom % L.w, v.keyFrom / L.w | 0], b = [d.i % L.w, d.i / L.w | 0];
+    ctx.save(); ctx.translate((a[0] + (b[0] - a[0]) * k) * 64 + 32, (a[1] + (b[1] - a[1]) * k) * 64 + 32 + 12 * k - Math.sin(k * Math.PI) * 40);
+    key(wearOf(L, d.ch), (1 - k) * -6.28 + part(o, KEY_IN, KEY_TURN) * 1.57); ctx.restore();
+  });
+  ctx.restore();
+}
+const beside = (L, p, i) => [1, -1, L.w, -L.w].includes(i - p);
+function cornered(L, i) { // solid on a side and on a neighbouring side: it can never be pushed again
+  const w = d => L.solid[i + d]; return (w(1) || w(-1)) && (w(L.w) || w(-L.w));
+}
+function beams(L, light, alpha, t) {
+  const inset = { wall: 0.5, door: 0.5, receiver: 0.3, player: 0.3, crate: 0.4, piece: 0 }, mix = new Map(), runs = new Map();
+  // Each colour is traced on its own; where they share a square's edge they add up to one mixed beam.
+  const edge = (x, y, d) => d < 4 ? (y * L.w + x) * 8 + d : ((y + CORE.DY[d]) * L.w + x + CORE.DX[d]) * 8 + d - 4;
+  const steps = q => Math.max(Math.abs(q.x - q.from % L.w), Math.abs(q.y - (q.from / L.w | 0)));
+  for (const q of light.segs) for (let n = 0, m = steps(q); n < m; n++) { const k = edge(q.from % L.w + CORE.DX[q.d] * n, (q.from / L.w | 0) + CORE.DY[q.d] * n, q.d); mix.set(k, (mix.get(k) || 0) | q.c); }
+  for (const q of light.segs) {
+    const fx = q.from % L.w, fy = q.from / L.w | 0, dx = CORE.DX[q.d], dy = CORE.DY[q.d], m = steps(q), a = L.solid[q.from] || light.carts.includes(q.from) ? 0.48 : 0;
+    const col = n => mix.get(edge(fx + dx * n, fy + dy * n, q.d));
+    for (let n = 0; n < m;) {
+      const c = col(n); let e = n + 1; while (e < m && col(e) === c) e++;
+      const u = n ? n : a, w = e === m ? m - inset[q.end] : e, r = [(fx + 0.5 + dx * u) * 64, (fy + 0.5 + dy * u) * 64, (fx + 0.5 + dx * w) * 64, (fy + 0.5 + dy * w) * 64, e === m ? q.end : 'piece', c];
+      runs.set(r.slice(0, 4).join(), r); n = e;
+    }
+  }
+  ctx.save(); const wd = tune.beam_width, pulse = 1 + Math.sin(t * 9) * 0.12, all = [...runs.values()], draw = (col, k, al) => { ctx.globalAlpha = alpha * al; for (const r of all) { const c = col(r[5]); if (c) line(r[0], r[1], r[2], r[3], c, wd * k); } };
+  draw(c => c === 7 ? '#9d8cff' : LIGHT[c], 3.2 * pulse, 0.18); draw(c => c === 7 ? '#7f93b8' : null, 1.55, 1); draw(c => LIGHT[c], 1, 1); draw(c => '#fff', 0.36, 1);
+  ctx.globalAlpha = alpha;
+  for (const r of all) if (r[4] !== 'piece' && r[4] !== 'receiver') for (let k = 0; k < 5; k++) { // sparks where light is stopped
+    const a = k * 1.26 + t * 3, m = 7 + 4 * Math.sin(t * 13 + k * 2); line(r[2] + Math.cos(a) * 4, r[3] + Math.sin(a) * 4, r[2] + Math.cos(a) * m, r[3] + Math.sin(a) * m, r[5] === 7 ? '#9d8cff' : CASE[r[5]], 2.5);
+  }
+  ctx.restore();
+}
+function button(label, code, x, y, w, h, main, size = TALL ? 26 : 20) {
+  rr(x, y + 4, w, h, 14, main ? '#b71f4d' : '#9db3c4'); rr(x, y, w, h, 14, main ? '#e0316a' : PAPER, main ? '#b71f4d' : '#9db3c4', 2);
+  text(label, x + w / 2, y + h / 2 + 1, size, main ? '#fff' : INK); buttons.push({ x, y, w, h, code });
+}
+function iconButton(kind, code, x, y, w, on) { // the speaker and the note, struck through when off
+  button('', code, x, y, w, w); const c = on ? INK : '#8a99ad';
+  ctx.save(); ctx.translate(x + w / 2, y + w / 2);
+  if (kind === 'sound') { poly([[-17, -6], [-9, -6], [1, -15], [1, 15], [-9, 6], [-17, 6]], c); if (on) for (const r of [8, 15]) { ctx.beginPath(); ctx.arc(3, 0, r, -0.8, 0.8); ctx.strokeStyle = c; ctx.lineWidth = 3.5; ctx.stroke(); } }
+  else { oval(-8, 11, 7, 5.5, c); oval(11, 7, 7, 5.5, c); line(-2.5, 11, -2.5, -13, c, 3.5); line(16.5, 7, 16.5, -17, c, 3.5); line(-2.5, -12, 16.5, -16, c, 6); }
+  if (!on) line(-18, 17, 18, -17, '#e0316a', 4.5); ctx.restore();
+}
+
+// ---- Best results, kept in this browser ---------------------------------------------------
+const SAVE = 'beam-lab-best-2'; // by level name, so moving a level keeps its stars
+let best = {};
+try { best = JSON.parse(localStorage.getItem(SAVE)) || {}; } catch (e) { best = {}; }
+const limit = (par, stars) => Math.ceil(par * (stars === 3 ? tune.star3_ratio : tune.star2_ratio) - 1e-9);
+const starsFor = (n, steps) => steps <= limit(LEVELS[n].par, 3) ? 3 : steps <= limit(LEVELS[n].par, 2) ? 2 : 1;
+const maps = LEVELS.map(l => CORE.parse(l));
+const bestOf = n => best[LEVELS[n].name];
+const thumbs = []; // the light in each level's little picture, worked out once
+
+// ---- Play ---------------------------------------------------------------------------------
+let scene, state, cursor = 0;
+// Browsers keep a page silent until it is touched, so the title opens with its laser off and waits for that touch.
+let awake = true, wokeAt = -99;
+const WAKE = 0.6; // seconds the light takes to reach the receiver
+const KEYS = { ArrowRight: 0, KeyD: 0, ArrowDown: 2, KeyS: 2, ArrowLeft: 4, KeyA: 4, ArrowUp: 6, KeyW: 6 };
+function firstOpen() { const n = LEVELS.findIndex((_, i) => !bestOf(i)); return n < 0 ? 0 : n; }
+const isOpen = n => n === 0 || !!bestOf(n) || !!bestOf(n - 1); // cleared, or the one after a cleared level
+function reset() { seed = Number(params.get('seed')) || CONFIG.seed; startLevel(firstOpen()); }
+function startLevel(n) {
+  n = Math.max(0, Math.min(LEVELS.length - 1, n || 0)); cursor = n;
+  const L = maps[n], light = CORE.light(L, L.start.player, L.start.items, true);
+  state = { t: 0, n, L, player: L.start.player, items: L.start.items, face: 2, steps: 0, light, before: null,
+    doors: light.open.map(Number), slide: 1, dir: 0, moved: false, pushed: -1, bump: 0, past: [], want: [], held: [], heldFor: 0, turned: false, later: '', keyFrom: -1, job: null, dead: false,
+    stars: 0, record: false, gained: '', bits: [] };
+}
+function relight() {
+  const s = state, old = s.light; s.before = old;
+  s.light = CORE.light(s.L, s.player, s.items, true);
+  s.light.lit.forEach((v, n) => { if (v && !old.lit[n]) { tone(660, 0.12, 'sine', 0.35); tone(990, 0.3, 'sine', 0.25); } });
+  s.light.plateOn.forEach((v, n) => { if (v !== old.plateOn[n]) tone(v ? 300 : 220, 0.12, 'triangle', 0.4); });
+  s.light.open.forEach((v, n) => { if (v !== old.open[n]) {
+    if (s.L.doors[n].exit && v) { // the key's flight, the click, the door
+      const ch = s.L.doors[n].ch, T = tune.exit_time;
+      const on = [...s.L.receivers.map((r, k) => ({ i: r.i, ch: r.ch, fresh: !old.lit[k] })), ...s.L.plates.map((p, k) => ({ i: p.i, ch: p.ch, fresh: !old.plateOn[k] }))].filter(q => q.ch === ch);
+      s.keyFrom = (on.find(q => q.fresh) || on[0]).i;
+      tone(1319, 0.12, 'sine', 0.12, T * 0.15); tone(1568, 0.12, 'sine', 0.12, T * 0.3);
+      tone(240, 0.05, 'square', 0.2, T * KEY_IN); tone(180, 0.08, 'square', 0.2, T * KEY_TURN);
+      [523, 659, 784].forEach((f, k) => tone(f, 0.4, 'triangle', 0.2, T * (0.72 + k * 0.08)));
+    } else tone(v ? 520 : 170, 0.16, 'triangle', 0.35); events.push(v ? 'door-open' : 'door-shut'); } });
+}
+function watchStuck() { state.dead = false; state.job = tune.dead_check > 0 ? CORE.stuck(state.L, { player: state.player, items: state.items }) : null; }
+const snap = () => ({ player: state.player, items: state.items, face: state.face, steps: state.steps });
+function go(d) {
+  const s = state; s.face = d;
+  const m = CORE.move(s.L, s, d, s.light.open);
+  if (!m) { s.bump = 1; tone(110, 0.07, 'triangle', 0.3); return; }
+  s.past.push(snap()); s.player = m.player; s.items = m.items; s.pushed = m.pushed; s.steps++;
+  s.dir = d; s.moved = true; s.turned = false; s.slide = 0; relight();
+  if (m.pushed >= 0) { tone(150, 0.1, 'triangle', 0.5); watchStuck(); } else tone(420, 0.04, 'sine', 0.2);
+}
+function spin() { // the turn key: everything beside her that can turn goes round once, and it counts as a step
+  const s = state, m = CORE.turn(s.L, s, s.light.open);
+  if (!m) { tone(110, 0.07, 'triangle', 0.2); return; }
+  s.past.push(snap()); s.items = m.items; s.steps++; s.moved = false; s.pushed = -1; s.turned = true; s.slide = 0; relight();
+  tone(480, 0.05, 'square', 0.1); tone(720, 0.07, 'sine', 0.2); events.push('turn');
+}
+function put(p) { // undo and restart both land here
+  Object.assign(state, p, { slide: 1, moved: false, turned: false, spin: false, pushed: -1, want: [] }); relight(); state.before = null; watchStuck();
+}
+function win() {
+  const s = state, old = bestOf(s.n); s.stars = starsFor(s.n, s.steps); s.record = !old || s.steps < old;
+  if (s.record) { best[LEVELS[s.n].name] = s.steps; try { localStorage.setItem(SAVE, JSON.stringify(best)); } catch (e) { /* private window: kept for this visit only */ } }
+  s.gained = `${s.stars} 顆星`; s.t = 0; scene = 'results'; events.push('win');
+  s.bits = Array.from({ length: 50 }, () => ({ x: rng() * W, y: -rng() * 400, v: 120 + rng() * 160, a: rng() * 6, c: ['#ff7f9f', '#ffc72e', '#26b5c4', '#7a5af5', '#12a67c'][rng() * 5 | 0] }));
+  if (audio && !muted) { const at = audio.ac.currentTime + 0.02; audio.hush = at + MUSIC.fanfare(audio.ac, audio.out, at, s.stars, s.n === LEVELS.length - 1); }
+}
+const scenes = {
+  figures: { // every piece side by side
+    update(dt) { state.t += dt; },
+    draw() {
+      clear(BG); text('器材一覽', W / 2, 50, 32, INK);
+      const list = [['研究員', () => researcher(2, 0)], ['側面', () => researcher(0, 0)], ['背面', () => researcher(6, 0)], ['箱子', figures.$], ['鏡子', () => figures['/']()], ['轉 45 度', () => figures['-']()], ['分光鏡', () => figures['%']()], ['轉 45 度', () => figures['=']()],
+        ['稜鏡', () => figures.u()], ['稜鏡 轉右', () => figures.r()], ['稜鏡 轉下', () => figures.d()], ['稜鏡 轉左', () => figures.l()], ['固定座', () => { brackets(); figures['/'](); }], ['推車雷射', () => figures.E(0, { c: 4 })], ['白光雷射', () => laserBox(0, 7)], ['要藍光', () => receiver(wear(4), false)], ['要黃光', () => receiver(wear(3), false)], ['要白光', () => receiver(wear(7), true)], ['雷射', () => laserBox(0)], ['接收器', () => receiver(wear(1), false)], ['接收器（亮）', () => receiver(wear(1), true)],
+        ['壓板', () => plate(wear(0, 1), false)], ['壓板（壓下）', () => plate(wear(0, 1), true)], ['門', () => door(wear(4), 0, true, [{ on: true, c: 4 }, { on: false, c: 0 }])], ['門（開）', () => door(wear(4), 1, true, [{ on: true, c: 4 }, { on: true, c: 0 }])], ['紅門', () => door(wear(1), 0, true, [{ on: false, c: 1 }])], ['出口（鎖住）', () => exitDoor(wear('many'), 0, [{ on: true, c: 1 }, { on: false, c: 4 }], false, 0)], ['開鎖中', () => { exitDoor(wear(1), 0.58, [], true, 0); ctx.translate(32, 44); key(wear(1), 1.2); }], ['門打開', () => exitDoor(wear(1), 0.8, [], true, 0)], ['出口', () => exitDoor(null, 1, [], false, 0)]];
+      list.forEach(([name, f], i) => { const x = 20 + i % 8 * 156, y = 84 + (i / 8 | 0) * 162; ctx.save(); ctx.translate(x + 32, y); ctx.scale(1.5, 1.5); f(); ctx.restore(); text(name, x + 80, y + 118, 18, INK); });
+    },
+  },
+  title: {
+    update(dt) {
+      state.t += dt;
+      if (!awake) { // the first touch or key switches the laser on, and with it the music
+        if (hit.size || (audio && audio.ac.state === 'running')) { awake = true; wokeAt = state.t; tone(660, 0.12, 'sine', 0.35, WAKE); tone(990, 0.3, 'sine', 0.25, WAKE); }
+        return;
+      }
+      if (pressed('Enter') || pressed('Space')) { startLevel(firstOpen()); scene = 'play'; }
+      else if (pressed('KeyL')) scene = 'select';
+    },
+    draw() {
+      buttons = []; clear(BG);
+      for (let x = 0; x < W / 64; x++) for (let y = 0; y < H / 64; y++) if ((x + y) % 2) { ctx.fillStyle = '#d3edee'; ctx.fillRect(x * 64, y * 64, 64, 64); }
+      const t = state.t, lit = awake ? Math.max(0, (t - wokeAt) / WAKE) : 0, full = TALL ? 937 : 1132; let far = lit * full; // far: how much of the beam is out
+      const on = lit >= 1, exit = () => { const v = Math.min(1, Math.max(0, (lit - 1) * 1.6)); exitDoor(v < 1 ? wear(1) : null, v, v > 0 ? [] : [{ on: false, c: 1 }], v > 0, t); };
+      const seg = (a, b, c, d) => { const len = Math.hypot(c - a, d - b), q = Math.min(1, far / len); far -= len; if (q <= 0) return; c = a + (c - a) * q; d = b + (d - b) * q; for (const [col, w, al] of [[BEAM, 36, 0.16], [BEAM, 12, 1], ['#fff', 4, 1]]) { ctx.globalAlpha = al; line(a, b, c, d, col, w); } ctx.globalAlpha = 1; };
+      const path = (x, y, a, u, v, b) => { ctx.globalAlpha = 0.75; poly([[x - a, y], [x + a, y], [u + b, v], [u - b, v]], '#f8fdfa'); ctx.globalAlpha = 1; }; // the way to the exit, narrower as it goes
+      const big = (x, y, k, f) => { ctx.save(); ctx.translate(x - 32 * k, y - 32 * k); ctx.scale(k, k); f(); ctx.restore(); };
+      if (TALL) { // the picture keeps to the space between the words and the buttons, whatever the phone's shape
+        const y = TOP + 80, top = y + 205, low = H - FOOT - 270, k = Math.min(1, (low - top) / 560);
+        text(TITLE, W / 2, y + 20, 104, INK); text(TITLE_EN, W / 2, y + 102, 44, '#4d5d78'); text(LINE, W / 2, y + 162, 30, '#c21f55');
+        ctx.save(); ctx.translate(W / 2 - 335 * k, (top + low) / 2 - 280 * k); ctx.scale(k, k);
+        path(392, 330, 24, 190, 580, 170);
+        big(590, 60, 2, figures['\\']); big(590, 360, 2, figures.r);
+        seg(80, 60, 590, 60); seg(590, 60, 590, 360); seg(590, 360, 500, 450);
+        big(70, 60, 2, () => laserBox(0)); big(392, 290, 1.45, exit); big(490, 460, 1.6, () => receiver(wear(1), on)); big(205, 420, 3.6, () => researcher(0, t * 1.6 % 1)); ctx.restore();
+        if (!awake) { ctx.globalAlpha = 0.65 + 0.35 * Math.cos(t * 4); text('點一下畫面', W / 2, H - FOOT - 160, 40, INK); ctx.globalAlpha = 1; return; }
+        button('開始', 'Enter', 150, H - FOOT - 220, 420, 84, true, 34); button('選關', 'KeyL', 150, H - FOOT - 116, 420, 68, false, 28);
+        return;
+      }
+      path(1130, 348, 30, 900, 720, 260);
+      big(740, 430, 2, figures['/']); big(740, 110, 2, figures['/']); big(1090, 110, 2, figures.u);
+      seg(90, 430, 740, 430); seg(740, 430, 740, 110); seg(740, 110, 1090, 110); seg(1090, 110, 1190, 210);
+      big(90, 430, 2, () => laserBox(0)); big(1130, 300, 1.6, exit); big(1204, 224, 1.3, () => receiver(wear(1), on)); big(940, 500, 4, () => researcher(0, t * 1.6 % 1));
+      text(TITLE, 90, 130, 124, INK, 'left'); text(TITLE_EN, 96, 236, 56, '#4d5d78', 'left'); text(LINE, 96, 316, 36, '#c21f55', 'left');
+      if (!awake) { ctx.globalAlpha = 0.65 + 0.35 * Math.cos(t * 4); text('點一下畫面，或按任意鍵', 96, 576, 34, INK, 'left'); ctx.globalAlpha = 1; return; }
+      button('開始　Enter', 'Enter', 90, 540, 260, 72, true, 26); button('選關　L', 'KeyL', 370, 540, 190, 72, false, 24);
+    },
+  },
+  select: {
+    update(dt) {
+      state.t += dt; const enter = n => { if (isOpen(n)) { startLevel(n); scene = 'play'; } else tone(110, 0.07, 'triangle', 0.3); };
+      const N = LEVELS.length, cols = TALL ? 2 : 5, to = n => { cursor = Math.max(0, Math.min(N - 1, n)); };
+      if (pressed('ArrowRight')) to(cursor + 1); if (pressed('ArrowLeft')) to(cursor - 1);
+      if (pressed('ArrowDown') && cursor + cols < N) to(cursor + cols); if (pressed('ArrowUp') && cursor >= cols) to(cursor - cols);
+      const page = cursor / 10 | 0, last = (N - 1) / 10 | 0;
+      if (pressed('SwipeLeft') && page < last) to(page * 10 + 10); if (pressed('SwipeRight') && page) to(page * 10 - 10);
+      for (let i = 0; i <= last; i++) if (pressed('Tab' + i)) to(i * 10);
+      for (let i = 0; i < N; i++) if (pressed('Card' + i)) { enter(i); return; }
+      if (pressed('Enter') || pressed('Space')) enter(cursor); else if (pressed('Escape')) scene = 'title';
+    },
+    draw() {
+      buttons = []; clear(BG);
+      const page = cursor / 10 | 0, cols = TALL ? 2 : 5, rows = 10 / cols, y0 = TALL ? TOP + 190 : 100, foot = TALL ? H - FOOT - 100 : 646;
+      const gap = 14, m = TALL ? 28 : 48, cw = (W - m * 2 - gap * (cols - 1)) / cols, ch = (foot - y0) / rows - gap;
+      const sum = LEVELS.reduce((a, _, i) => a + (bestOf(i) ? starsFor(i, bestOf(i)) : 0), 0);
+      text('選關', m, TOP + 56, 42, INK, 'left'); star(W - m - 150, TOP + 54, 18, true); text(`${sum} / ${LEVELS.length * 3}`, W - m, TOP + 56, 28, INK, 'right');
+      for (let i = 0; i * 10 < LEVELS.length; i++) button(`${i * 10 + 1}–${Math.min(LEVELS.length, i * 10 + 10)}`, 'Tab' + i, TALL ? m + i * 134 : 230 + i * 150, TALL ? TOP + 104 : 28, TALL ? 126 : 140, TALL ? 62 : 46, i === page);
+      LEVELS.slice(page * 10, page * 10 + 10).forEach((l, q) => {
+        const i = page * 10 + q, x = m + q % cols * (cw + gap), y = y0 + (q / cols | 0) * (ch + gap), L = maps[i], k = Math.min((cw - 30) / L.w, (ch - 88) / L.h);
+        rr(x, y + 5, cw, ch, 18, '#a9c4cf'); rr(x, y, cw, ch, 18, PAPER, i === cursor && !TALL ? '#e0316a' : '#c4d8df', i === cursor && !TALL ? 5 : 2);
+        buttons.push({ x, y, w: cw, h: ch, code: 'Card' + i });
+        if (!isOpen(i)) { // locked until the level before it is cleared
+          const lx = x + cw / 2, ly = y + ch / 2 - 18; ctx.strokeStyle = '#a9bcc6'; ctx.lineWidth = 7; ctx.beginPath(); ctx.arc(lx, ly - 8, 14, Math.PI, 0); ctx.lineTo(lx + 14, ly + 4); ctx.moveTo(lx - 14, ly - 8); ctx.lineTo(lx - 14, ly + 4); ctx.stroke();
+          rr(lx - 24, ly, 48, 36, 9, '#a9bcc6'); text(String(i + 1), lx, ly + 62, TALL ? 26 : 21, '#8fa3b0'); return;
+        }
+        drawBoard(L, { player: L.start.player, items: L.start.items, face: 2, light: thumbs[i] || (thumbs[i] = CORE.light(L, L.start.player, L.start.items, true)) }, x + cw / 2 - L.w * k / 2, y + 12, k, 0);
+        text(`${i + 1}　${l.name}`, x + cw / 2, y + ch - 56, TALL ? 26 : 21, INK);
+        const s = bestOf(i) ? starsFor(i, bestOf(i)) : 0; for (let e = 0; e < 3; e++) star(x + cw / 2 + (e - 1) * 32, y + ch - 24, 12, e < s);
+      });
+      if (TALL) button('返回', 'Escape', m, H - FOOT - 88, W - m * 2, 66); else { button('返回　Esc', 'Escape', 1072, 660, 160, 44); text('方向鍵選擇，Enter 進入', m, 683, 20, INK, 'left'); }
+    },
+  },
+  play: {
+    update(dt) {
+      const s = state; s.t += dt;
+      if (pressed('KeyL') || pressed('Escape')) { scene = 'select'; return; }
+      s.light.open.forEach((o, n) => { const v = s.doors[n], k = dt / (!s.L.doors[n].exit ? tune.door_time : o ? tune.exit_time : tune.exit_shut); s.doors[n] = o ? Math.min(1, v + k) : Math.max(0, v - k); });
+      if (s.bump > 0) s.bump = Math.max(0, s.bump - dt / tune.bump_time);
+      if (s.job && !s.dead) {
+        s.job.run(tune.dead_check);
+        if (s.job.dead !== null) { s.dead = s.job.dead; s.job = null; if (s.dead) { events.push('stuck'); tone(196, 0.3, 'sine', 0.2); } } else if (s.job.size > tune.dead_limit) s.job = null;
+      }
+      for (const c in KEYS) if (pressed(c)) { s.held.push(c); s.heldFor = 0; if (s.want.length < 1) s.want.push(KEYS[c]); } // one press made mid-step is kept
+      const top = s.held[s.held.length - 1]; s.held = s.held.filter(c => down.has(c));
+      if (s.held[s.held.length - 1] !== top) s.heldFor = 0; else if (top) s.heldFor += dt;
+      if (pressed('Space') && s.slide < 1) s.spin = true;
+      const back = pressed('KeyZ') || pressed('Backspace') ? 'Z' : pressed('KeyR') ? 'R' : s.later; s.later = s.slide < 1 ? back : ''; // pressed mid-step: done as the step ends
+      if (s.slide < 1) { s.slide = Math.min(1, s.slide + dt / tune.step_time); if (s.slide < 1) return; }
+      if (s.player === s.L.exit) { win(); return; }
+      if (back === 'Z') { s.later = ''; if (s.past.length) { put(s.past.pop()); tone(330, 0.06, 'sine', 0.2); } return; }
+      if (back === 'R') { s.later = ''; if (s.steps) { s.past.push(snap()); put({ player: s.L.start.player, items: s.L.start.items, face: 2, steps: 0 }); tone(260, 0.15, 'sine', 0.2); } return; }
+      if (s.want.length) go(s.want.shift());
+      else if (pressed('Space') || s.spin) { s.spin = false; spin(); }
+      else if (s.bump <= 0 && s.held.length && s.heldFor >= tune.repeat_delay) { // a tap is one step; only a real hold repeats
+        s.heldFor = tune.repeat_delay - tune.repeat_every; go(KEYS[s.held[s.held.length - 1]]);
+      }
+    },
+    draw() {
+      buttons = []; const s = state, l = LEVELS[s.n]; clear(BG);
+      const now = starsFor(s.n, s.steps), turns = s.L.start.items.some(q => q.r), par = [3, 2, 1].map(n => [n, n === 1 ? '過關' : `${limit(l.par, n)} 步內`]);
+      const stage = (x, y, w, h) => { const k = Math.min(w / s.L.w, h / s.L.h), ox = x + (w - s.L.w * k) / 2, oy = y + (h - s.L.h * k) / 2; field = { y, h, ox, oy, k }; drawBoard(s.L, s, ox, oy, k, s.t); };
+      if (TALL) { // the phone: goals on top, the board as big as it goes, one row of small buttons below
+        const y = TOP + 14, low = H - FOOT - 96, a = y + 100;
+        stage(16, a + 18, W - 32, low - a - 44); field.y = a; field.h = low - a - 8;
+        rr(16, y, W - 32, 100, 18, PAPER, '#c4d8df', 2);
+        text(`${s.n + 1}　${l.name}`, 38, y + 33, 29, INK, 'left'); text(`${s.steps} 步`, 516, y + 33, 29, INK, 'right');
+        par.forEach(([n, goal], i) => { const x = 48 + [0, 200, 366][i]; for (let q = 0; q < n; q++) star(x + q * 23, y + 72, 10, now >= n); text(goal, x + n * 23 - 4, y + 74, 21, now >= n ? INK : '#5f6e83', 'left'); });
+        iconButton('sound', 'KeyM', 534, y + 13, 72, !muted); iconButton('music', 'KeyN', 616, y + 13, 72, musicOn);
+        const row = [['退回', 'KeyZ', 150, s.dead], ['旋轉', 'Space', 220, !s.dead], ['重來', 'KeyR', 150], ['選關', 'KeyL', 150]].filter(q => turns || q[1] !== 'Space');
+        let x = (W - row.reduce((n, q) => n + q[2] + 8, -8)) / 2; for (const [name, code, w, main] of row) { button(name, code, x, low, w, 76, main); x += w + 8; }
+        return;
+      }
+      stage(60, 84, 1160, 536); // the computer: the game's first layout
+      rr(20, 14, 1240, 56, 16, PAPER, '#c4d8df', 2);
+      text(`第 ${s.n + 1} 關　${l.name}`, 44, 43, 26, INK, 'left'); text(`步數 ${s.steps}`, W / 2, 43, 26, INK);
+      par.forEach(([n, goal], i) => { const x = 800 + i * 160; for (let q = 0; q < n; q++) star(x + q * 22, 42, 10, now >= n); text(goal, x + n * 22 - 4, 43, 18, now >= n ? INK : '#5f6e83', 'left'); });
+      const row = [['退回　Z', 'KeyZ', s.dead], ['重來　R', 'KeyR'], ['選關　L', 'KeyL'], [muted ? '聲音 關　M' : '聲音 開　M', 'KeyM'], [musicOn ? '音樂 開　N' : '音樂 關　N', 'KeyN']];
+      if (turns) row.unshift(['旋轉　空白', 'Space']);
+      row.forEach(([name, code, main], i) => button(name, code, W / 2 - row.length * 80 + 7 + i * 160, 644, 146, 48, main));
+    },
+  },
+  results: {
+    update(dt) {
+      const s = state; s.t += dt; for (const b of s.bits) { b.y += b.v * dt; b.a += dt * 4; }
+      if (pressed('KeyR')) { startLevel(s.n); scene = 'play'; } else if (pressed('KeyL') || pressed('Escape')) scene = 'select';
+      else if (pressed('Enter') || pressed('Space')) { if (s.n + 1 < LEVELS.length) { startLevel(s.n + 1); scene = 'play'; } else scene = 'select'; }
+    },
+    draw() {
+      const s = state, last = s.n === LEVELS.length - 1; scenes.play.draw(); buttons = [];
+      ctx.fillStyle = 'rgba(223,243,244,.82)'; ctx.fillRect(0, 0, W, H);
+      for (const b of s.bits) { ctx.save(); ctx.translate(b.x, b.y); ctx.rotate(b.a); ctx.fillStyle = b.c; ctx.fillRect(-7, -4, 14, 8); ctx.restore(); }
+      ctx.save(); const oy = (H - 720) / 2, cx = W / 2; ctx.translate(cx - 640, oy);
+      rr(380, 128, 520, 460, 28, '#a9c4cf'); rr(380, 118, 520, 460, 28, PAPER, '#c4d8df', 3);
+      text(last ? '全部關卡完成！' : '過關！', 640, 176, 44, INK);
+      for (let q = 0; q < 3; q++) { const on = q < s.stars, k = on ? Math.min(1, Math.max(0, (s.t - MUSIC.STARS[q]) / 0.16)) : 1, x = 640 + (q - 1) * 120, y = 280 - (q === 1 ? 14 : 0); if (on && k < 1) star(x, y, 50, false); star(x, y, 50 * (on ? k * (1.6 - 0.6 * k) : 1), on); }
+      text(`這次 ${s.steps} 步${s.record ? '，新紀錄！' : `，最佳 ${bestOf(s.n)} 步`}`, 640, 376, 28, INK);
+      text(s.stars === 3 ? '走得很漂亮！' : `${limit(LEVELS[s.n].par, s.stars + 1)} 步內可以拿 ${s.stars + 1} 顆星`, 640, 420, 25, '#4d5d78'); ctx.restore();
+      button(named(last ? '回選關' : '下一關', 'Enter'), 'Enter', cx - 230, oy + 472, 204, 76, true); button(named('再玩', 'R'), 'KeyR', cx - 14, oy + 472, 118, 76); button(named('選關', 'L'), 'KeyL', cx + 116, oy + 472, 118, 76);
+    },
+  },
+};
+
+// ---- Loop: fixed step, frame time clamped ---------------------------------------------
+function step() {
+  if (pressed('KeyM')) { setMuted(!muted); hit.delete('KeyM'); }
+  if (pressed('KeyN')) { musicOn = !musicOn; hit.delete('KeyN'); }
+  musicStep();
+  scenes[scene].update(STEP); hit.clear();
+}
+let last, acc = 0, ALPHA = 1; // ALPHA: how far the frame is between the last two steps
+function tick() {
+  const now = clock.now();
+  acc += Math.min(now - last, 0.25); last = now; // a stall never fast-forwards the game
+  while (acc >= STEP) { step(); acc -= STEP; }
+  ALPHA = acc / STEP; // draw between steps, so the view never judders
+  drawFrame();
+}
+function drawFrame() { scenes[scene].draw(); }
+function frame() { tick(); requestAnimationFrame(frame); }
+// A headless browser on a time budget runs timers but almost no animation frames: a timer
+// ticks when no frame has come for 100 ms on a visible page; a hidden tab stays paused.
+function timer() { if (document.visibilityState === 'visible' && clock.now() - last > 0.1) tick(); }
+
+// ---- What a check can read and drive (?manual=1 stops the loop; players never see it) ----
+window.game = {
+  get scene() { return scene; },
+  get state() { return state; },
+  press(code) { hit.add(code); },
+  hold(code, on) { on ? down.add(code) : down.delete(code); },
+  get events() { return events; }, // the loop steps; a check empties it
+  step(n = 1, draw = true, alpha = 1) {
+    for (let i = 0; i < n; i++) step();
+    if (draw) { ALPHA = alpha; drawFrame(); }
+  },
+};
+
+reset();
+if (params.get('level')) startLevel(Number(params.get('level')) - 1);
+scene = params.get('scene') || (params.get('level') ? 'play' : 'title');
+if (scene === 'title' && !params.get('scene') && params.get('manual') !== '1') { awake = false; startAudio(); } // where sound is allowed at once, it lights up by itself
+last = clock.now();
+if (params.get('manual') === '1') drawFrame();
+else { requestAnimationFrame(frame); setInterval(timer, 50); }
+</script>
+</body>
+</html>

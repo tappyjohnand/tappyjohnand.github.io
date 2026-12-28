@@ -1,0 +1,22 @@
+{
+  "name": "稜鏡博士 Dr. Prism",
+  "short_name": "稜鏡博士",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "any",
+  "background_color": "#dff3f4",
+  "theme_color": "#dff3f4",
+  "icons": [
+    {
+      "src": "assets/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "assets/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}
