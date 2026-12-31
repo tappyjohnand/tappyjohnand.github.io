@@ -52,7 +52,7 @@ h2{font-size:24px;font-weight:900;line-height:1.35}
 .card{background:#fff;border-radius:18px;overflow:hidden;display:flex;flex-direction:column}
 .card .shot{aspect-ratio:16/9;overflow:hidden}.card .shot img{width:100%}
 .card .phone{background:#F3B58A}.card .phone img{width:52%;margin:28px auto 0;border-radius:22px 22px 0 0}
-.card .tempo{background:#3A3457}.card .body{padding:28px;display:flex;flex-direction:column;gap:14px;flex-grow:1}
+.card .tempo{background:#3A3457}.card .math{background:#A9C6E6}.card .body{padding:28px;display:flex;flex-direction:column;gap:14px;flex-grow:1}
 .card h2{font-size:32px;line-height:1.25}.card h2 .latin{font-size:20px;white-space:nowrap}
 .card .btns{margin-top:auto;padding-top:8px}
 /* App 介紹頁 */

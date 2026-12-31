@@ -10,7 +10,8 @@
     'dr-prism': { to: '/games#dr-prism', home: function () { return typeof scene === 'undefined' || scene === 'title'; } },
     'wafer-works': { to: '/games#wafer-works', home: function () { return typeof scene === 'undefined' || scene === 'title'; } },
     'colorloop': { to: '/games#color-loop' },
-    'musicline': { to: '/apps#musicline', ask: true }
+    'musicline': { to: '/apps#musicline', ask: true },
+    'math-quiz': { to: '/apps#math-quiz' }
   };
   var work = WORKS[location.pathname.split('/')[1]];
   if (!work) return;
